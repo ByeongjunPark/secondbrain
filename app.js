@@ -190,7 +190,7 @@
     const s = String(a || ""); const parts = s.split(/,\s*(?=[A-ZÀ-ÿ][^,]*\.)|;\s*|\s&\s/);
     return parts.length > 3 ? s.split(",")[0] + " 외" : s;
   }
-  Object.assign(SB, { esc, axisClass, doiUrl, normKey, shortAuthors, branchColor, branchStats, branchBadge });
+  Object.assign(SB, { esc, axisClass, doiUrl, normKey, normDoi, shortAuthors, branchColor, branchStats, branchBadge, parseCSV, fetchText });
 
   // ---------- 목록 ----------
   function fillSelect(sel, values, labels) {
@@ -296,11 +296,13 @@
   SB.openDetail = openDetail;
 
   // ---------- 보기 전환 ----------
+  const VIEWS = ["graph", "list", "letters"];
   function setView(v) {
+    if (!VIEWS.includes(v)) v = "graph";
     document.querySelectorAll(".views [data-view]").forEach(b => b.setAttribute("aria-selected", b.dataset.view === v));
-    $("#view-graph").hidden = v !== "graph";
-    $("#view-list").hidden = v !== "list";
+    VIEWS.forEach(x => { const el = $("#view-" + x); if (el) el.hidden = x !== v; });
     if (v === "graph" && SB.onShow) SB.onShow();
+    if (v === "letters" && SB.onLettersShow) SB.onLettersShow();
     try { localStorage.setItem("sb-view", v); } catch (_) {}
   }
   SB.setView = setView;
@@ -351,7 +353,8 @@
   if (CFG.TITLE) { document.title = CFG.TITLE; $("#site-title").textContent = CFG.TITLE; }
   let initial = "graph";
   try { initial = localStorage.getItem("sb-view") || "graph"; } catch (_) {}
-  setView(initial === "list" ? "list" : "graph");
+  if (/^#(letters|mind|l\d+)$/.test(location.hash)) initial = "letters";
+  setView(VIEWS.includes(initial) ? initial : "graph");
 
   load().then((papers) => {
     state.papers = papers;

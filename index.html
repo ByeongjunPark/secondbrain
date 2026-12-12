@@ -8,7 +8,10 @@
   <meta name="description" content="교육공학·학습과학 논문 요약과 연구 키워드 연결망">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <header class="top">
@@ -25,6 +28,7 @@
       <nav class="views" role="tablist" aria-label="보기 전환">
         <button type="button" role="tab" id="tab-graph" aria-controls="view-graph" aria-selected="true" data-view="graph">연결망</button>
         <button type="button" role="tab" id="tab-list" aria-controls="view-list" aria-selected="false" data-view="list">논문 목록</button>
+        <button type="button" role="tab" id="tab-letters" aria-controls="view-letters" aria-selected="false" data-view="letters">편지함<span class="tab-dot" id="letters-dot" hidden></span></button>
       </nav>
     </div>
   </header>
@@ -89,6 +93,30 @@
       <p id="status" class="status" role="status">불러오는 중…</p>
       <div id="list" class="list" aria-label="논문 목록"></div>
     </section>
+
+    <section id="view-letters" class="view wrap wide" role="tabpanel" aria-labelledby="tab-letters" hidden>
+      <div class="lt-shell">
+        <aside class="lt-side">
+          <p class="eyebrow">Correspondence</p>
+          <h2 class="lt-h serif">체텔과의 서신</h2>
+          <p class="lt-intro">세컨브레인 체텔과 교육공학 이론을 두고 주고받는 서신이에요. 체텔은 매일 아침 자기 입장과 질문을 보내고, 답장을 받으면 다음 날 동의하거나 반박하며 이어 써요. 편지마다 자기 생각이 어떻게 달라졌는지, 또는 왜 지켰는지 스스로 점검한 기록이 남아요.</p>
+          <div class="seg lt-seg" role="group" aria-label="편지함 보기">
+            <button type="button" data-lview="letters" aria-pressed="true">편지</button>
+            <button type="button" data-lview="mind" aria-pressed="false">생각의 궤적</button>
+          </div>
+          <nav class="lt-index" id="lt-index" aria-label="편지 목록"></nav>
+          <div class="lt-tools">
+            <button type="button" class="btn" id="lt-order">처음부터 읽기</button>
+            <button type="button" class="btn" id="lt-export">연구용 CSV 내려받기</button>
+          </div>
+        </aside>
+        <div class="lt-main">
+          <p class="status" id="lt-status" role="status">불러오는 중…</p>
+          <div id="lt-letters"></div>
+          <div id="lt-mind" hidden></div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <dialog id="detail" aria-labelledby="d-title">
@@ -101,8 +129,9 @@
   <footer class="wrap foot"><span id="updated"></span></footer>
 
   <script src="vendor/d3.min.js"></script>
-  <script src="config.js?v=11"></script>
-  <script src="app.js?v=11"></script>
-  <script src="graph.js?v=11"></script>
+  <script src="config.js?v=12"></script>
+  <script src="app.js?v=12"></script>
+  <script src="graph.js?v=12"></script>
+  <script src="letters.js?v=12"></script>
 </body>
 </html>

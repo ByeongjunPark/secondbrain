@@ -7,6 +7,11 @@ window.SECOND_BRAIN_CONFIG = {
   SHEET_GID: "0",
   // 시트를 못 읽을 때 대신 읽을 파일 (저장소 안의 CSV). 비워 두면 쓰지 않아요.
   FALLBACK_CSV: "data/papers.csv",
+  // 세컨브레인과 주고받는 편지를 쌓는 탭(「편지」)의 번호와, 시트를 못 읽을 때 대신 읽을 파일
+  LETTERS_GID: "1045444628",
+  LETTERS_FALLBACK_CSV: "data/letters.csv",
+  // 편지를 쓰는 세컨브레인의 이름. 루만이 메모 상자(Zettelkasten)를 대화 상대로 삼았던 데서 따옴
+  LETTER_SENDER: "체텔",
   TITLE: "논문 세컨브레인",
   AXES: ["피드백 리터러시", "페이딩 설계", "학습자 주체성·SRL"]
 };
