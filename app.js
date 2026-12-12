@@ -3,20 +3,23 @@
   const CFG = window.SECOND_BRAIN_CONFIG || {};
   const AXES = CFG.AXES || ["피드백 리터러시", "페이딩 설계", "학습자 주체성·SRL"];
 
-  // 시트 머리글 → 내부 필드 이름. 열 순서가 바뀌어도 머리글 이름으로 찾아요.
+  // 시트 머리글 → 내부 필드. 열 순서가 바뀌어도 머리글 이름으로 찾아요.
   const FIELDS = {
     "날짜": "date", "제목": "title", "저자": "authors", "저널": "journal",
     "연도": "year", "DOI": "doi", "축": "axes", "연구 목적": "aim",
     "이론적 배경": "theory", "설계·방법": "method", "결과": "results",
-    "시사점": "implications", "스키마 확장 방안": "schema", "확인 범위": "scope"
+    "시사점": "implications", "스키마 확장 방안": "schema", "확인 범위": "scope",
+    "키워드": "keywords", "구분": "era", "인용 사슬": "citedFrom", "이론 갈래": "branches"
   };
   const SECTIONS = [
     ["aim", "연구 목적"], ["theory", "이론적 배경"], ["method", "설계·방법"],
-    ["results", "결과"], ["implications", "시사점"], ["schema", "내 연구 스키마 확장 방안", true]
+    ["results", "결과"], ["implications", "시사점"], ["schema", "내 연구 스키마 확장 방안", "highlight"],
+    ["scope", "확인 범위", "verify"]
   ];
 
   const $ = (s) => document.querySelector(s);
-  const state = { papers: [], q: "", axes: new Set(), journal: "", year: "", scope: "", sort: "date-desc" };
+  const state = { papers: [], q: "", axes: new Set(), branches: new Set(), axis: "", journal: "", year: "", era: "", kw: "", sort: "date-desc" };
+  const SB = window.SB = { state, AXES, listeners: [], keywords: new Map() };
 
   // ---------- CSV ----------
   function parseCSV(text) {
@@ -37,35 +40,54 @@
     return rows.filter(r => r.some(v => v.trim() !== ""));
   }
 
-  function toPapers(rows) {
+  const normKey = (s) => s.toLowerCase().replace(/[‐-―]/g, "-").replace(/\s+/g, " ").trim();
+  function normDoi(d) {
+    return String(d || "").replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "").trim();
+  }
+  function splitList(s, re) { return String(s || "").split(re).map(x => x.trim()).filter(Boolean); }
+
+  function rowsToRecords(rows) {
     if (!rows.length) return [];
     const head = rows[0].map(h => FIELDS[h.trim()] || null);
-    return rows.slice(1).map((r, i) => {
-      const p = { _i: i };
+    if (!head.includes("title")) throw new Error("no title column");
+    return rows.slice(1).map(r => {
+      const p = {};
       head.forEach((k, j) => { if (k) p[k] = (r[j] || "").trim(); });
-      p.axisList = splitAxes(p.axes || "");
-      p.doi = normDoi(p.doi || "");
+      return p;
+    });
+  }
+  function toPapers(records) {
+    const papers = records.map((p, i) => {
+      p._i = i;
+      p.axisList = splitList(p.axes, /[,;\/|]+/);
+      p.branchList = uniq(splitList(p.branches, /[,;\/|]+/));
+      p.doi = normDoi(p.doi);
       p.year = (p.year || "").replace(/\.0$/, "");
-      p._hay = Object.values(p).filter(v => typeof v === "string").join(" \n ").toLowerCase();
+      p.keywordList = uniq(splitList(p.keywords, /[;,，、|]+/));
+      p.kwKeys = uniq(p.keywordList.map(normKey));
+      p.isMain = /본류|고전|classic|foundational/i.test(p.era || "");
+      p.eraLabel = p.isMain ? "본류" : (p.era ? p.era : "최신");
+      p.citedFromDois = splitList(p.citedFrom, /[\s,;]+/).map(normDoi).filter(d => /^10\./.test(d));
+      p._hay = [p.title, p.branches, p.authors, p.journal, p.year, p.doi, p.keywords, p.aim, p.theory, p.method,
+        p.results, p.implications, p.schema].filter(Boolean).join(" \n ").toLowerCase();
       return p;
     }).filter(p => p.title);
+    // 키워드 표기: 가장 많이 쓴 표기를 대표로
+    const kw = new Map();
+    papers.forEach(p => p.keywordList.forEach(label => {
+      const k = normKey(label);
+      if (!kw.has(k)) kw.set(k, { key: k, labels: new Map(), papers: [] });
+      const e = kw.get(k); e.labels.set(label, (e.labels.get(label) || 0) + 1);
+      if (!e.papers.includes(p)) e.papers.push(p);
+    }));
+    kw.forEach(e => { e.label = [...e.labels.entries()].sort((a, b) => b[1] - a[1])[0][0]; });
+    SB.keywords = kw;
+    const byDoi = new Map(papers.filter(p => p.doi).map(p => [p.doi.toLowerCase(), p]));
+    papers.forEach(p => { p.citedFromPapers = p.citedFromDois.map(d => byDoi.get(d.toLowerCase())).filter(Boolean); });
+    SB.byDoi = byDoi;
+    return papers;
   }
 
-  function splitAxes(s) {
-    return s.split(/[,;\/|]+/).map(x => x.trim()).filter(Boolean);
-  }
-  function normDoi(d) {
-    return d.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "").trim();
-  }
-  function axisClass(a) {
-    const n = a.replace(/\s/g, "");
-    if (n.includes("피드백")) return "ax1";
-    if (n.includes("페이딩")) return "ax2";
-    if (n.includes("주체") || n.toUpperCase().includes("SRL")) return "ax3";
-    return "";
-  }
-
-  // ---------- 불러오기 ----------
   async function fetchText(url) {
     const res = await fetch(url, { cache: "no-store" });
     if (!res.ok) throw new Error("HTTP " + res.status);
@@ -79,101 +101,171 @@
       sources.push(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/gviz/tq?tqx=out:csv&headers=1&gid=${encodeURIComponent(CFG.SHEET_GID || "0")}`);
     }
     if (CFG.FALLBACK_CSV) sources.push(CFG.FALLBACK_CSV);
-    let lastErr, sheetFailed = false;
-    for (const [n, url] of sources.entries()) {
-      try {
-        const papers = toPapers(parseCSV(await fetchText(url)));
-        return { papers, from: url, sheetFailed };
-      } catch (e) { lastErr = e; if (n === 0 && CFG.SHEET_ID) sheetFailed = true; }
-    }
-    throw lastErr || new Error("no source");
+    // 시트와 저장소 CSV를 함께 읽고 DOI(없으면 제목)로 합쳐요. 같은 논문이면 시트 쪽을 써요.
+    const got = await Promise.allSettled(sources.map(u => fetchText(u).then(t => rowsToRecords(parseCSV(t)))));
+    if (!got.some(g => g.status === "fulfilled")) throw got[0] ? got[0].reason : new Error("no source");
+    const seen = new Set(), merged = [];
+    got.forEach(g => (g.status === "fulfilled" ? g.value : []).forEach(r => {
+      if (!r.title) return;
+      const id = (normDoi(r.doi) || r.title).toLowerCase();
+      if (seen.has(id)) return;
+      seen.add(id); merged.push(r);
+    }));
+    return toPapers(merged);
   }
 
-  // ---------- 화면 ----------
+  // ---------- 도우미 ----------
+  const uniq = (arr) => [...new Set(arr.filter(Boolean))];
   function esc(s) {
     return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
   function hl(s) {
-    const t = esc(s);
-    const q = state.q.trim();
+    const t = esc(s); const q = state.q.trim();
     if (!q) return t;
     const terms = q.split(/\s+/).filter(Boolean).map(w => esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     return t.replace(new RegExp("(" + terms.join("|") + ")", "gi"), "<mark>$1</mark>");
   }
+  function axisClass(a) {
+    const n = a.replace(/\s/g, "");
+    if (n.includes("피드백")) return "ax1";
+    if (n.includes("페이딩")) return "ax2";
+    if (n.includes("주체") || n.toUpperCase().includes("SRL")) return "ax3";
+    return "";
+  }
+  // 이론 갈래 색: 이름의 핵심 낱말로 고르고, 처음 보는 갈래는 이름으로 색을 정해요.
+  const BRANCH_COLORS = [
+    [/피드백|평가|assess|feedback/i, "#4fd1b0"],
+    [/SRL|자기조절|메타인지|metacog/i, "#b39dff"],
+    [/학습분석|analytics|데이터/i, "#64b5f6"],
+    [/AIED|ITS|지능형|튜터|인공지능|생성형/i, "#f5b056"],
+    [/동기|motiv|정서|affect/i, "#ff8a80"],
+    [/사회문화|CSCL|협력|협동|social/i, "#f48fb1"],
+    [/인지부하|멀티미디어|cognitive load|multimedia|인지주의/i, "#9ccc65"],
+    [/연결주의|connectiv/i, "#4dd0e1"],
+    [/구성주의|constructiv/i, "#e6a96b"],
+    [/교수설계|ID|instructional design|설계 이론/i, "#fff176"],
+    [/원격|온라인|online|distance/i, "#90a4ae"],
+    [/수용|통합|TAM|TPACK|adoption/i, "#bcaaa4"],
+    [/DBR|DDR|설계기반|개발연구/i, "#ce93d8"],
+    [/행동주의|behavio/i, "#ef9a9a"]
+  ];
+  const branchColorCache = new Map();
+  function branchColor(name) {
+    if (!name) return "#8fa3bf";
+    if (branchColorCache.has(name)) return branchColorCache.get(name);
+    const hit = BRANCH_COLORS.find(([re]) => re.test(name));
+    let c = hit && hit[1];
+    if (!c) { let h = 0; for (const ch of name) h = (h * 31 + ch.codePointAt(0)) % 360; c = `hsl(${h} 70% 70%)`; }
+    branchColorCache.set(name, c); return c;
+  }
+  function branchStats(papers) {
+    const m = new Map();
+    papers.forEach(p => p.branchList.forEach(b => m.set(b, (m.get(b) || 0) + 1)));
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }
+  const branchBadge = (b) => `<span class="badge br" style="--c:${branchColor(b)}">${esc(b)}</span>`;
+  const doiUrl = (d) => "https://doi.org/" + d.split("/").map(encodeURIComponent).join("/").replace(/%2F/g, "/");
+  function badges(p) {
+    return `<div class="badges">${p.isMain ? '<span class="badge classic">본류</span>' : ""}${p.branchList.map(branchBadge).join("")}</div>`;
+  }
+  function axisLine(p) {
+    return p.axisList.length ? `<div class="axisline"><span>내 연구</span>${p.axisList.map(a => `<i class="${axisClass(a)}">${esc(a)}</i>`).join("")}</div>` : "";
+  }
+  function shortAuthors(a) {
+    const s = String(a || ""); const parts = s.split(/,\s*(?=[A-ZÀ-ÿ][^,]*\.)|;\s*|\s&\s/);
+    return parts.length > 3 ? s.split(",")[0] + " 외" : s;
+  }
+  Object.assign(SB, { esc, axisClass, doiUrl, normKey, shortAuthors, branchColor, branchStats, branchBadge });
 
-  function fillSelect(sel, values) {
+  // ---------- 목록 ----------
+  function fillSelect(sel, values, labels) {
     const el = $(sel); const cur = el.value;
-    el.innerHTML = '<option value="">전체</option>' + values.map(v => `<option>${esc(v)}</option>`).join("");
+    el.innerHTML = '<option value="">전체</option>' + values.map((v, i) => `<option value="${esc(v)}">${esc(labels ? labels[i] : v)}</option>`).join("");
     el.value = values.includes(cur) ? cur : "";
   }
-  const uniq = (arr) => [...new Set(arr.filter(Boolean))];
-
   function buildControls() {
     const ps = state.papers;
-    const chips = $("#axis-chips");
-    const extraAxes = uniq(ps.flatMap(p => p.axisList)).filter(a => !AXES.includes(a));
-    chips.innerHTML = [...AXES, ...extraAxes].map(a =>
-      `<button type="button" class="chip" aria-pressed="${state.axes.has(a)}" data-axis="${esc(a)}">${esc(a)}</button>`).join("");
+    $("#branch-chips").innerHTML = branchStats(ps).map(([b, n]) =>
+      `<button type="button" class="chip" style="--c:${branchColor(b)}" aria-pressed="${state.branches.has(b)}" data-branch="${esc(b)}"><i></i>${esc(b)}<small>${n}</small></button>`).join("");
+    fillSelect("#axis", uniq([...AXES.filter(a => ps.some(p => p.axisList.includes(a))), ...ps.flatMap(p => p.axisList)]));
     fillSelect("#journal", uniq(ps.map(p => p.journal)).sort((a, b) => a.localeCompare(b)));
     fillSelect("#year", uniq(ps.map(p => p.year)).sort().reverse());
-    fillSelect("#scope", uniq(ps.map(p => p.scope)).sort());
+    fillSelect("#era", uniq(ps.map(p => p.eraLabel)).sort());
+    const kws = [...SB.keywords.values()].sort((a, b) => b.papers.length - a.papers.length || a.label.localeCompare(b.label));
+    fillSelect("#kw", kws.map(k => k.key), kws.map(k => `${k.label} (${k.papers.length})`));
   }
-
   function filtered() {
     const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
-    let out = state.papers.filter(p =>
+    const out = state.papers.filter(p =>
       words.every(w => p._hay.includes(w)) &&
-      (!state.axes.size || [...state.axes].every(a => p.axisList.includes(a))) &&
+      (!state.branches.size || [...state.branches].some(b => p.branchList.includes(b))) &&
+      (!state.axis || p.axisList.includes(state.axis)) &&
       (!state.journal || p.journal === state.journal) &&
       (!state.year || p.year === state.year) &&
-      (!state.scope || p.scope === state.scope));
+      (!state.era || p.eraLabel === state.era) &&
+      (!state.kw || p.kwKeys.includes(state.kw)));
     const by = {
       "date-desc": (a, b) => (b.date || "").localeCompare(a.date || "") || b._i - a._i,
       "date-asc": (a, b) => (a.date || "").localeCompare(b.date || "") || a._i - b._i,
-      "year-desc": (a, b) => (b.year || "").localeCompare(a.year || "") || (b.date || "").localeCompare(a.date || ""),
+      "year-desc": (a, b) => (b.year || "").localeCompare(a.year || ""),
+      "year-asc": (a, b) => (a.year || "9999").localeCompare(b.year || "9999"),
       "title": (a, b) => a.title.localeCompare(b.title)
     }[state.sort];
     return out.sort(by);
   }
-
   function renderStats() {
-    const ps = state.papers;
-    const days = uniq(ps.map(p => p.date)).length;
-    const parts = [`<span class="stat">논문 <b>${ps.length}</b>편</span>`, `<span class="stat">기록한 날 <b>${days}</b>일</span>`];
-    AXES.forEach(a => parts.push(`<span class="stat">${esc(a)} <b>${ps.filter(p => p.axisList.includes(a)).length}</b></span>`));
-    $("#stats").innerHTML = parts.join("");
+    const ps = state.papers, bs = branchStats(ps);
+    const tiles = [
+      ["논문", ps.length, "편"], ["이론 갈래", bs.length, "갈래"],
+      ["키워드", SB.keywords.size, "개"], ["본류", ps.filter(p => p.isMain).length, "편"]
+    ];
+    $("#stats").innerHTML = tiles.map(([l, n, u]) => `<div class="tile"><span class="tl">${l}</span><b>${n}</b><span class="tu">${u}</span></div>`).join("");
+    const total = bs.reduce((a, [, n]) => a + n, 0) || 1;
+    $("#branchbar").innerHTML = bs.length ? `
+      <div class="bar" role="img" aria-label="이론 갈래 분포">${bs.map(([b, n]) => `<span style="--c:${branchColor(b)};flex:${n}" title="${esc(b)} ${n}편"></span>`).join("")}</div>
+      <div class="bar-legend">${bs.map(([b, n]) => `<button type="button" data-goto-branch="${esc(b)}" style="--c:${branchColor(b)}"><i></i>${esc(b)}<b>${n}</b></button>`).join("")}</div>` : "";
   }
-
   function render() {
-    const list = filtered();
-    const total = state.papers.length;
+    const list = filtered(); const total = state.papers.length;
     $("#status").textContent = !total ? "아직 쌓인 논문이 없어요. 아침 요약이 시트에 기록되면 여기에 나타나요."
       : list.length === total ? `전체 ${total}편` : `${total}편 중 ${list.length}편`;
     $("#list").innerHTML = list.map(p => `
-      <button type="button" class="card" data-i="${p._i}">
-        <h2>${hl(p.title)}</h2>
-        <div class="meta">${hl(p.authors || "")}${p.journal ? " · " + hl(p.journal) : ""}${p.year ? " · " + esc(p.year) : ""}</div>
-        <div class="badges">${p.axisList.map(a => `<span class="badge ${axisClass(a)}">${esc(a)}</span>`).join("")}${p.scope ? `<span class="badge">${esc(p.scope)}</span>` : ""}</div>
-        ${p.schema || p.results ? `<p class="preview">${hl(p.schema || p.results)}</p>` : ""}
-        ${p.date ? `<div class="read-date">${esc(p.date)} 읽음</div>` : ""}
-      </button>`).join("");
+      <article class="card${p.isMain ? " classic" : ""}" data-i="${p._i}" tabindex="0" style="--c:${branchColor(p.branchList[0])}">
+        ${badges(p)}
+        <h2>${p.doi ? `<a href="${doiUrl(p.doi)}" target="_blank" rel="noopener" title="원문 열기 (DOI)">${hl(p.title)}</a>` : hl(p.title)}</h2>
+        <div class="meta">${hl(shortAuthors(p.authors))}${p.year ? ` (${esc(p.year)})` : ""}${p.journal ? " · <i>" + hl(p.journal) + "</i>" : ""}</div>
+        ${p.aim ? `<p class="preview">${hl(p.aim)}</p>` : ""}
+        ${p.keywordList.length ? `<div class="kwrow">${p.keywordList.slice(0, 5).map(k => `<span>${hl(k)}</span>`).join("")}${p.keywordList.length > 5 ? `<span class="more">+${p.keywordList.length - 5}</span>` : ""}</div>` : ""}
+        <div class="card-foot">${axisLine(p)}<span class="read-date">${p.date ? esc(p.date) + " 읽음" : ""}</span></div>
+      </article>`).join("");
   }
 
+  // ---------- 상세 ----------
   function openDetail(p) {
-    const doiLink = p.doi ? `<a href="https://doi.org/${encodeURI(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : "";
-    const apa = apaCite(p);
+    const cite = `${esc(p.authors || "")}${p.year ? ` (${esc(p.year)})` : ""}${p.journal ? ". <i>" + esc(p.journal) + "</i>" : ""}${p.doi ? `. <a href="${doiUrl(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}`;
+    const lineage = p.citedFromDois.length ? `<section class="sec"><h3>인용 사슬</h3><p>${p.citedFromDois.map(d => {
+      const src = SB.byDoi && SB.byDoi.get(d.toLowerCase());
+      return src ? `<a href="#p${src._i}" data-open="${src._i}">${esc(src.title)}</a>에서 거슬러 올라옴` : `<a href="${doiUrl(d)}" target="_blank" rel="noopener">doi:${esc(d)}</a>에서 거슬러 올라옴`;
+    }).join("<br>")}</p></section>` : "";
+    const descendants = state.papers.filter(x => x.citedFromPapers && x.citedFromPapers.includes(p));
+    const desc = descendants.length ? `<section class="sec"><h3>이 논문에서 거슬러 올라간 본류</h3><p>${descendants.map(x => `<a href="#p${x._i}" data-open="${x._i}">${esc(x.title)}</a>`).join("<br>")}</p></section>` : "";
     $("#d-body").innerHTML = `
-      <h2 class="d-title" id="d-title">${esc(p.title)}</h2>
-      <p class="d-cite">${esc(p.authors || "")}${p.year ? ` (${esc(p.year)})` : ""}${p.journal ? ". <i>" + esc(p.journal) + "</i>" : ""}${doiLink ? ". " + doiLink : ""}</p>
-      <div class="badges">${p.axisList.map(a => `<span class="badge ${axisClass(a)}">${esc(a)}</span>`).join("")}${p.scope ? `<span class="badge">${esc(p.scope)}</span>` : ""}${p.date ? `<span class="badge">${esc(p.date)} 읽음</span>` : ""}</div>
-      ${SECTIONS.filter(([k]) => p[k]).map(([k, label, hi]) => `
-        <section class="sec${hi ? " highlight" : ""}"><h3>${label}</h3><p>${esc(p[k])}</p></section>`).join("")}
+      <h2 class="d-title" id="d-title">${p.doi ? `<a href="${doiUrl(p.doi)}" target="_blank" rel="noopener">${esc(p.title)}</a>` : esc(p.title)}</h2>
+      <p class="d-cite">${cite}</p>
+      ${badges(p)}${axisLine(p)}
+      ${p.keywordList.length ? `<div class="kwcloud" style="margin-top:10px">${p.keywordList.map(k => `<button type="button" class="kwbtn" data-kw="${esc(normKey(k))}">${esc(k)}</button>`).join("")}</div>` : ""}
+      ${SECTIONS.filter(([k]) => p[k]).map(([k, label, cls]) => `
+        <section class="sec${cls ? " " + cls : ""}"><h3>${label}</h3><p>${esc(p[k])}</p></section>`).join("")}
+      ${lineage}${desc}
       <div class="d-actions">
-        <button type="button" id="copy-apa">APA 서지 복사</button>
-        <button type="button" id="copy-link">이 논문 링크 복사</button>
+        ${p.doi ? `<a class="btn primary" href="${doiUrl(p.doi)}" target="_blank" rel="noopener">원문 보기</a>` : ""}
+        <button type="button" class="btn" id="copy-apa">APA 서지 복사</button>
+        <button type="button" class="btn" id="copy-link">이 논문 링크 복사</button>
+        <button type="button" class="btn" id="to-graph">연결망에서 보기</button>
       </div>`;
-    $("#copy-apa").onclick = (e) => copy(apa, e.target, "복사했어요");
-    $("#copy-link").onclick = (e) => copy(location.href.split("#")[0] + "#p" + p._i, e.target, "복사했어요");
+    $("#copy-apa").onclick = (e) => copy(apaCite(p), e.target);
+    $("#copy-link").onclick = (e) => copy(location.href.split("#")[0] + "#p" + p._i, e.target);
+    $("#to-graph").onclick = () => { $("#detail").close(); setView("graph"); SB.focusNode && SB.focusNode("p:" + p._i); };
     history.replaceState(null, "", "#p" + p._i);
     const d = $("#detail");
     if (!d.open) d.showModal();
@@ -182,45 +274,79 @@
   function apaCite(p) {
     return `${p.authors || ""}${p.year ? ` (${p.year}).` : "."} ${p.title}.${p.journal ? " " + p.journal + "." : ""}${p.doi ? " https://doi.org/" + p.doi : ""}`.trim();
   }
-  async function copy(text, btn, done) {
-    try { await navigator.clipboard.writeText(text); const t = btn.textContent; btn.textContent = done; setTimeout(() => btn.textContent = t, 1400); } catch (_) {}
+  async function copy(text, btn) {
+    try { await navigator.clipboard.writeText(text); const t = btn.textContent; btn.textContent = "복사했어요"; setTimeout(() => btn.textContent = t, 1400); } catch (_) {}
   }
+  SB.openDetail = openDetail;
+
+  // ---------- 보기 전환 ----------
+  function setView(v) {
+    document.querySelectorAll(".views [data-view]").forEach(b => b.setAttribute("aria-selected", b.dataset.view === v));
+    $("#view-graph").hidden = v !== "graph";
+    $("#view-list").hidden = v !== "list";
+    if (v === "graph" && SB.onShow) SB.onShow();
+    try { localStorage.setItem("sb-view", v); } catch (_) {}
+  }
+  SB.setView = setView;
 
   // ---------- 이벤트 ----------
+  document.querySelector(".views").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-view]"); if (b) setView(b.dataset.view);
+  });
   let timer;
   $("#q").addEventListener("input", (e) => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value; render(); }, 120); });
-  $("#axis-chips").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-axis]"); if (!b) return;
-    const a = b.dataset.axis;
-    state.axes.has(a) ? state.axes.delete(a) : state.axes.add(a);
-    b.setAttribute("aria-pressed", state.axes.has(a));
-    render();
+  $("#branchbar").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-goto-branch]"); if (!b) return;
+    setView("graph"); SB.focusNode && SB.focusNode("b:" + b.dataset.gotoBranch);
   });
-  [["#journal", "journal"], ["#year", "year"], ["#scope", "scope"], ["#sort", "sort"]].forEach(([s, k]) =>
+  $("#branch-chips").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-branch]"); if (!b) return;
+    const a = b.dataset.branch; state.branches.has(a) ? state.branches.delete(a) : state.branches.add(a);
+    b.setAttribute("aria-pressed", state.branches.has(a)); render();
+  });
+  [["#journal", "journal"], ["#year", "year"], ["#era", "era"], ["#kw", "kw"], ["#axis", "axis"], ["#sort", "sort"]].forEach(([s, k]) =>
     $(s).addEventListener("change", (e) => { state[k] = e.target.value; render(); }));
   $("#reset").addEventListener("click", () => {
-    Object.assign(state, { q: "", journal: "", year: "", scope: "", sort: "date-desc" }); state.axes.clear();
-    $("#q").value = ""; ["#journal", "#year", "#scope"].forEach(s => $(s).value = ""); $("#sort").value = "date-desc";
+    Object.assign(state, { q: "", journal: "", year: "", era: "", kw: "", axis: "", sort: "date-desc" }); state.branches.clear();
+    $("#q").value = ""; ["#journal", "#year", "#era", "#kw", "#axis"].forEach(s => $(s).value = ""); $("#sort").value = "date-desc";
     buildControls(); render();
   });
   $("#list").addEventListener("click", (e) => {
+    if (e.target.closest("a")) return;
+    const c = e.target.closest(".card"); if (!c) return;
+    const p = state.papers.find(x => x._i === +c.dataset.i); if (p) openDetail(p);
+  });
+  $("#list").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.target.closest("a")) return;
     const c = e.target.closest(".card"); if (!c) return;
     const p = state.papers.find(x => x._i === +c.dataset.i); if (p) openDetail(p);
   });
   const dlg = $("#detail");
-  dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("[data-close]")) dlg.close(); });
+  dlg.addEventListener("click", (e) => {
+    if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
+    const o = e.target.closest("[data-open]");
+    if (o) { e.preventDefault(); const p = state.papers.find(x => x._i === +o.dataset.open); if (p) openDetail(p); return; }
+    const k = e.target.closest("[data-kw]");
+    if (k) { dlg.close(); setView("graph"); SB.focusNode && SB.focusNode("k:" + k.dataset.kw); }
+  });
   dlg.addEventListener("close", () => history.replaceState(null, "", location.pathname + location.search));
 
   // ---------- 시작 ----------
   if (CFG.TITLE) { document.title = CFG.TITLE; $("#site-title").textContent = CFG.TITLE; }
-  load().then(({ papers, sheetFailed }) => {
-    if (sheetFailed && !papers.length) throw new Error("sheet");
+  let initial = "graph";
+  try { initial = localStorage.getItem("sb-view") || "graph"; } catch (_) {}
+  setView(initial === "list" ? "list" : "graph");
+
+  load().then((papers) => {
     state.papers = papers;
     buildControls(); renderStats(); render();
-    $("#updated").textContent = `마지막으로 불러온 시각 ${new Date().toLocaleString("ko-KR")}`;
+    $("#updated").textContent = `불러온 시각 ${new Date().toLocaleString("ko-KR")}`;
+    SB.ready = true; SB.listeners.forEach(fn => fn(papers));
     const m = location.hash.match(/^#p(\d+)$/);
     if (m) { const p = papers.find(x => x._i === +m[1]); if (p) openDetail(p); }
   }).catch(() => {
-    $("#status").textContent = "논문 목록을 불러오지 못했어요. 시트가 링크 공유로 열려 있는지 확인해 주세요.";
+    const msg = "논문 목록을 불러오지 못했어요. 시트가 링크 공유로 열려 있는지 확인해 주세요.";
+    $("#status").textContent = msg;
+    SB.loadError = msg; SB.listeners.forEach(fn => fn(null));
   });
 })();

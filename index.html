@@ -2,50 +2,93 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0c11">
   <title>논문 세컨브레인</title>
-  <meta name="description" content="매일 아침 읽은 에듀테크·학습과학 논문 요약 모음">
+  <meta name="description" content="교육공학·학습과학 논문 요약과 연구 키워드 연결망">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
-    <div class="wrap">
-      <h1 id="site-title">논문 세컨브레인</h1>
-      <p class="sub">피드백 리터러시 · 페이딩 설계 · 학습자 주체성·SRL 관점으로 읽은 논문들</p>
-      <div class="stats" id="stats" aria-live="polite"></div>
+    <div class="wrap wide">
+      <div class="hero">
+        <div class="hero-text">
+          <p class="eyebrow">Research Second Brain · Educational Technology</p>
+          <h1 id="site-title">논문 세컨브레인</h1>
+          <p class="sub">교육공학의 이론 갈래를 따라 매일 읽고, 키워드와 인용으로 이어 가는 연구 지도</p>
+        </div>
+        <div class="stats" id="stats" aria-live="polite"></div>
+      </div>
+      <div class="branchbar" id="branchbar"></div>
+      <nav class="views" role="tablist" aria-label="보기 전환">
+        <button type="button" role="tab" id="tab-graph" aria-controls="view-graph" aria-selected="true" data-view="graph">연결망</button>
+        <button type="button" role="tab" id="tab-list" aria-controls="view-list" aria-selected="false" data-view="list">논문 목록</button>
+      </nav>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="controls" aria-label="검색과 필터">
-      <input id="q" type="search" placeholder="제목, 저자, 내용으로 검색" autocomplete="off" aria-label="검색">
-      <div class="chips" id="axis-chips" role="group" aria-label="축 필터"></div>
-      <div class="selects">
-        <label>저널
-          <select id="journal"><option value="">전체</option></select>
-        </label>
-        <label>연도
-          <select id="year"><option value="">전체</option></select>
-        </label>
-        <label>범위
-          <select id="scope"><option value="">전체</option></select>
-        </label>
-        <label>정렬
-          <select id="sort">
-            <option value="date-desc">최근에 읽은 순</option>
-            <option value="date-asc">먼저 읽은 순</option>
-            <option value="year-desc">출판 연도 최신순</option>
-            <option value="title">제목순</option>
-          </select>
-        </label>
-        <button id="reset" type="button" class="ghost">초기화</button>
+  <main>
+    <section id="view-graph" class="view wrap wide" role="tabpanel" aria-labelledby="tab-graph">
+      <div class="graph-shell">
+        <div class="graph-stage" id="graph-stage">
+          <canvas id="graph" role="img" aria-label="연구 키워드와 논문의 연결망. 선택한 항목의 내용은 옆 패널에서 글로 볼 수 있어요."></canvas>
+          <div class="g-toolbar">
+            <div class="g-search">
+              <input id="g-q" type="search" list="g-suggest" placeholder="키워드나 논문 찾기" autocomplete="off" aria-label="연결망에서 찾기">
+              <datalist id="g-suggest"></datalist>
+            </div>
+            <div class="seg" role="group" aria-label="연결망 모드">
+              <button type="button" data-mode="all" aria-pressed="true">논문+키워드</button>
+              <button type="button" data-mode="kw" aria-pressed="false">키워드만</button>
+              <button type="button" data-mode="cite" aria-pressed="false">인용 계보</button>
+            </div>
+            <div class="seg" role="group" aria-label="구분">
+              <button type="button" data-era="" aria-pressed="true">전체</button>
+              <button type="button" data-era="최신" aria-pressed="false">최신</button>
+              <button type="button" data-era="본류" aria-pressed="false">본류</button>
+            </div>
+          </div>
+          <div class="g-zoom" role="group" aria-label="확대와 축소">
+            <button type="button" id="z-in" aria-label="확대">+</button>
+            <button type="button" id="z-out" aria-label="축소">&minus;</button>
+            <button type="button" id="z-fit" aria-label="전체 보기">&#10530;</button>
+          </div>
+          <div class="g-legend" id="g-legend" aria-hidden="true"></div>
+          <p class="g-empty" id="g-empty" hidden></p>
+        </div>
+        <aside class="g-panel" id="g-panel" aria-live="polite">
+          <div id="g-panel-body"></div>
+        </aside>
       </div>
     </section>
 
-    <p id="status" class="status" role="status">불러오는 중…</p>
-    <section id="list" class="list" aria-label="논문 목록"></section>
+    <section id="view-list" class="view wrap wide" role="tabpanel" aria-labelledby="tab-list" hidden>
+      <div class="controls" aria-label="검색과 필터">
+        <input id="q" type="search" placeholder="제목, 저자, 키워드, 내용으로 검색" autocomplete="off" aria-label="검색">
+        <div class="chips" id="branch-chips" role="group" aria-label="이론 갈래 필터"></div>
+        <div class="selects">
+          <label>저널 <select id="journal"><option value="">전체</option></select></label>
+          <label>연도 <select id="year"><option value="">전체</option></select></label>
+          <label>구분 <select id="era"><option value="">전체</option></select></label>
+          <label>내 연구 축 <select id="axis"><option value="">전체</option></select></label>
+          <label>키워드 <select id="kw"><option value="">전체</option></select></label>
+          <label>정렬
+            <select id="sort">
+              <option value="date-desc">최근에 읽은 순</option>
+              <option value="date-asc">먼저 읽은 순</option>
+              <option value="year-desc">출판 연도 최신순</option>
+              <option value="year-asc">출판 연도 오래된 순</option>
+              <option value="title">제목순</option>
+            </select>
+          </label>
+          <button id="reset" type="button" class="ghost">초기화</button>
+        </div>
+      </div>
+      <p id="status" class="status" role="status">불러오는 중…</p>
+      <div id="list" class="list" aria-label="논문 목록"></div>
+    </section>
   </main>
 
   <dialog id="detail" aria-labelledby="d-title">
@@ -55,11 +98,11 @@
     </article>
   </dialog>
 
-  <footer class="wrap foot">
-    <span id="updated"></span>
-  </footer>
+  <footer class="wrap foot"><span id="updated"></span></footer>
 
+  <script src="vendor/d3.min.js"></script>
   <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="graph.js"></script>
 </body>
 </html>
