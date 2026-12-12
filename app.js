@@ -60,14 +60,16 @@
     const papers = records.map((p, i) => {
       p._i = i;
       p.axisList = splitList(p.axes, /[,;\/|]+/);
-      p.branchList = uniq(splitList(p.branches, /[,;\/|]+/));
+      p.branchList = uniq(splitList(p.branches, /[,;\/|]+/).map(b => b.replace(/\s*[(（][^)）]*[)）]\s*$/, "").trim()));
       p.doi = normDoi(p.doi);
       p.year = (p.year || "").replace(/\.0$/, "");
       p.keywordList = uniq(splitList(p.keywords, /[;,，、|]+/));
       p.kwKeys = uniq(p.keywordList.map(normKey));
       p.isMain = /본류|고전|classic|foundational/i.test(p.era || "");
       p.eraLabel = p.isMain ? "본류" : (p.era ? p.era : "최신");
-      p.citedFromDois = splitList(p.citedFrom, /[\s,;]+/).map(normDoi).filter(d => /^10\./.test(d));
+      p.citedFromDois = uniq((String(p.citedFrom || "").match(/10\.\d{4,9}\/[^\s,;)\]]+/g) || []).map(normDoi));
+      p.lineageNote = /[가-힣A-Za-z]{2,}/.test(String(p.citedFrom || "").replace(/(https?:\/\/(dx\.)?doi\.org\/)?10\.\d{4,9}\/[^\s,;)\]]+/g, "")) ? p.citedFrom : "";
+      p.firstAuthor = String(p.authors || "").split(/[,;]/)[0].trim().toLowerCase();
       p._hay = [p.title, p.branches, p.authors, p.journal, p.year, p.doi, p.keywords, p.aim, p.theory, p.method,
         p.results, p.implications, p.schema].filter(Boolean).join(" \n ").toLowerCase();
       return p;
@@ -83,7 +85,17 @@
     kw.forEach(e => { e.label = [...e.labels.entries()].sort((a, b) => b[1] - a[1])[0][0]; });
     SB.keywords = kw;
     const byDoi = new Map(papers.filter(p => p.doi).map(p => [p.doi.toLowerCase(), p]));
-    papers.forEach(p => { p.citedFromPapers = p.citedFromDois.map(d => byDoi.get(d.toLowerCase())).filter(Boolean); });
+    // 인용 사슬: DOI가 있으면 DOI로, 없으면 본문의 "저자(연도)" 표기로 모은 논문과 잇기
+    const byAY = new Map();
+    papers.forEach(p => { if (p.firstAuthor && p.year) { const k = p.firstAuthor + "|" + p.year; if (!byAY.has(k)) byAY.set(k, []); byAY.get(k).push(p); } });
+    const ayRe = /([A-ZÀ-Þ][A-Za-zÀ-ÿ'’\-]+)(?:\s+et al\.?|\s*(?:&|and)\s*[A-ZÀ-Þ][A-Za-zÀ-ÿ'’\-]+)?\s*[(（]\s*(\d{4})/g;
+    papers.forEach(p => {
+      const found = p.citedFromDois.map(d => byDoi.get(d.toLowerCase())).filter(Boolean);
+      for (const m of String(p.citedFrom || "").matchAll(ayRe)) {
+        (byAY.get(m[1].toLowerCase() + "|" + m[2]) || []).forEach(x => found.push(x));
+      }
+      p.citedFromPapers = [...new Set(found)].filter(x => x !== p);
+    });
     SB.byDoi = byDoi;
     return papers;
   }
@@ -137,15 +149,18 @@
     [/피드백|평가|assess|feedback/i, "#4fd1b0"],
     [/SRL|자기조절|메타인지|metacog/i, "#b39dff"],
     [/학습분석|analytics|데이터/i, "#64b5f6"],
-    [/AIED|ITS|지능형|튜터|인공지능|생성형/i, "#f5b056"],
+    [/생성형/, "#7986cb"],
+    [/AIED|ITS|지능형|튜터|인공지능/i, "#f5b056"],
     [/동기|motiv|정서|affect/i, "#ff8a80"],
     [/사회문화|CSCL|협력|협동|social/i, "#f48fb1"],
     [/인지부하|멀티미디어|cognitive load|multimedia|인지주의/i, "#9ccc65"],
     [/연결주의|connectiv/i, "#4dd0e1"],
     [/구성주의|constructiv/i, "#e6a96b"],
-    [/교수설계|ID|instructional design|설계 이론/i, "#fff176"],
+    [/교수설계|instructional design|설계 이론/i, "#fff176"],
+    [/게임|game/i, "#ff7043"],
+    [/교사교육|TPACK/i, "#80cbc4"],
     [/원격|온라인|online|distance/i, "#90a4ae"],
-    [/수용|통합|TAM|TPACK|adoption/i, "#bcaaa4"],
+    [/수용|통합|TAM|adoption/i, "#bcaaa4"],
     [/DBR|DDR|설계기반|개발연구/i, "#ce93d8"],
     [/행동주의|behavio/i, "#ef9a9a"]
   ];
@@ -243,12 +258,13 @@
   // ---------- 상세 ----------
   function openDetail(p) {
     const cite = `${esc(p.authors || "")}${p.year ? ` (${esc(p.year)})` : ""}${p.journal ? ". <i>" + esc(p.journal) + "</i>" : ""}${p.doi ? `. <a href="${doiUrl(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}`;
-    const lineage = p.citedFromDois.length ? `<section class="sec"><h3>인용 사슬</h3><p>${p.citedFromDois.map(d => {
+    const linked = p.citedFromPapers.length ? `<p class="lineage-links">${p.citedFromPapers.map(x => `<a href="#p${x._i}" data-open="${x._i}">${esc(shortAuthors(x.authors))}${x.year ? ` (${esc(x.year)})` : ""}</a>`).join(" · ")}</p>` : "";
+    const lineage = p.lineageNote ? `<section class="sec"><h3>인용 사슬</h3><p>${esc(p.lineageNote)}</p>${linked}</section>` : p.citedFromDois.length ? `<section class="sec"><h3>인용 사슬</h3><p>${p.citedFromDois.map(d => {
       const src = SB.byDoi && SB.byDoi.get(d.toLowerCase());
       return src ? `<a href="#p${src._i}" data-open="${src._i}">${esc(src.title)}</a>에서 거슬러 올라옴` : `<a href="${doiUrl(d)}" target="_blank" rel="noopener">doi:${esc(d)}</a>에서 거슬러 올라옴`;
     }).join("<br>")}</p></section>` : "";
     const descendants = state.papers.filter(x => x.citedFromPapers && x.citedFromPapers.includes(p));
-    const desc = descendants.length ? `<section class="sec"><h3>이 논문에서 거슬러 올라간 본류</h3><p>${descendants.map(x => `<a href="#p${x._i}" data-open="${x._i}">${esc(x.title)}</a>`).join("<br>")}</p></section>` : "";
+    const desc = descendants.length ? `<section class="sec"><h3>이 논문을 인용 사슬로 잇는 논문</h3><p>${descendants.map(x => `<a href="#p${x._i}" data-open="${x._i}">${esc(x.title)}</a>`).join("<br>")}</p></section>` : "";
     $("#d-body").innerHTML = `
       <h2 class="d-title" id="d-title">${p.doi ? `<a href="${doiUrl(p.doi)}" target="_blank" rel="noopener">${esc(p.title)}</a>` : esc(p.title)}</h2>
       <p class="d-cite">${cite}</p>

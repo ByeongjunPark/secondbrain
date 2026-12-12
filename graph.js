@@ -313,9 +313,9 @@
       return;
     }
     const p = n.paper;
-    const from = p.citedFromPapers.length ? `<h3>거슬러 올라온 출발 논문</h3><ul class="plist">${p.citedFromPapers.map(paperItem).join("")}</ul>` : "";
+    const from = p.citedFromPapers.length ? `<h3>인용 사슬로 이어진 논문</h3><ul class="plist">${p.citedFromPapers.map(paperItem).join("")}</ul>` : "";
     const kids = ps.filter(x => x.citedFromPapers.includes(p));
-    const down = kids.length ? `<h3>이 논문에서 찾아낸 본류</h3><ul class="plist">${kids.map(paperItem).join("")}</ul>` : "";
+    const down = kids.length ? `<h3>이 논문을 잇는 논문</h3><ul class="plist">${kids.map(paperItem).join("")}</ul>` : "";
     panel.innerHTML = `
       <p class="kind">${p.isMain ? "Foundational · 본류" : "Paper"}${p.date ? " · " + esc(p.date) + " 읽음" : ""}</p>
       <h2 class="serif">${p.doi ? `<a href="${SB.doiUrl(p.doi)}" target="_blank" rel="noopener" style="color:inherit">${esc(p.title)}</a>` : esc(p.title)}</h2>

@@ -323,3 +323,4 @@ dialog article { padding: 28px 30px 34px; position: relative; }
   .controls { position: static; backdrop-filter: none; background: none; }
   .view { padding-top: 14px; }
 }
+.lineage-links { margin-top: 8px !important; font-size: 14px !important; }
