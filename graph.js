@@ -191,13 +191,19 @@
       const { n } = c;
       ctx.font = `${c.weight} ${c.size / k}px "Pretendard Variable", Pretendard, system-ui, sans-serif`;
       const wpx = ctx.measureText(c.text).width * k, hpx = c.size * 1.25;
-      const sx = t.applyX(n.x), sy = t.applyY(n.y + R(n) + 4 / k);
-      const box = [sx - wpx / 2 - 3, sy - 1, sx + wpx / 2 + 3, sy + hpx];
-      if (box[2] < 0 || box[0] > W || box[3] < 0 || box[1] > H) continue;
-      if (c.pr < 5000 && boxes.some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) continue;
+      const sx = t.applyX(n.x), off = R(n) + 4 / k;
+      const hit = b => boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+      const at = y => { const sy = t.applyY(y); return [sx - wpx / 2 - 3, sy - 1, sx + wpx / 2 + 3, sy + hpx]; };
+      const tries = n.type === "kw" ? [n.y + off] : [n.y + off, n.y - off - hpx / k];
+      let y = null, box = null;
+      for (const ty of tries) {
+        const b = at(ty);
+        if (b[2] < 0 || b[0] > W || b[3] < 0 || b[1] > H) continue;
+        if (c.pr >= 5000 || !hit(b)) { y = ty; box = b; break; }
+      }
+      if (y == null) continue;
       boxes.push(box);
       ctx.globalAlpha = c.dim ? 0.3 : 1;
-      const y = n.y + R(n) + 4 / k;
       ctx.strokeStyle = C.halo; ctx.lineWidth = 3.5 / k; ctx.strokeText(c.text, n.x, y);
       ctx.fillStyle = c.color; ctx.fillText(c.text, n.x, y);
     }
