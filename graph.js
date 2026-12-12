@@ -212,7 +212,7 @@
     if (!W || !nodes.length) return;
     const xs = nodes.map(n => n.x).filter(Number.isFinite), ys = nodes.map(n => n.y).filter(Number.isFinite);
     if (!xs.length) return;
-    const pad = W < 600 ? 34 : 70, top = W < 600 ? 96 : 70;
+    const pad = W < 600 ? 64 : 90, top = W < 600 ? 110 : 80;
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const k = Math.max(0.2, Math.min(2.4, Math.min((W - 2 * pad) / Math.max(1, x1 - x0), (H - pad - top) / Math.max(1, y1 - y0))));
     const tr = d3.zoomIdentity.translate(W / 2 - k * (x0 + x1) / 2, top + (H - pad - top) / 2 - k * (y0 + y1) / 2).scale(k);

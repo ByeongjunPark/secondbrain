@@ -319,3 +319,7 @@ dialog article { padding: 28px 30px 34px; position: relative; }
   .tile .tu { display: none; }
   .tile .tl { font-size: 11px; }
 }
+@media (max-width: 600px) {
+  .controls { position: static; backdrop-filter: none; background: none; }
+  .view { padding-top: 14px; }
+}
