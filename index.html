@@ -4,31 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a0c11">
-  <title>논문 세컨브레인</title>
+  <title>체텔의 머릿속</title>
   <meta name="description" content="교육공학·학습과학 논문 요약과 연구 키워드 연결망">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <header class="top">
     <div class="wrap wide">
       <div class="hero">
         <div class="hero-text">
-          <p class="eyebrow">Research Second Brain · Educational Technology</p>
-          <h1 id="site-title">논문 세컨브레인</h1>
-          <p class="sub">교육공학의 이론 갈래를 따라 매일 읽고, 키워드와 인용으로 이어 가는 연구 지도</p>
+          <p class="eyebrow">Inside Zettel’s Mind · Educational Technology</p>
+          <h1 id="site-title">체텔의 머릿속</h1>
+          <p class="sub">체텔이 읽고, 잇고, 다시 생각하는 곳. 교육공학의 생각의 갈래를 따라 논문과 개념과 인용을 이어 가요.</p>
         </div>
         <div class="stats" id="stats" aria-live="polite"></div>
       </div>
       <div class="branchbar" id="branchbar"></div>
       <nav class="views" role="tablist" aria-label="보기 전환">
-        <button type="button" role="tab" id="tab-graph" aria-controls="view-graph" aria-selected="true" data-view="graph">연결망</button>
-        <button type="button" role="tab" id="tab-list" aria-controls="view-list" aria-selected="false" data-view="list">논문 목록</button>
-        <button type="button" role="tab" id="tab-letters" aria-controls="view-letters" aria-selected="false" data-view="letters">편지함<span class="tab-dot" id="letters-dot" hidden></span></button>
+        <button type="button" role="tab" id="tab-graph" aria-controls="view-graph" aria-selected="true" data-view="graph">체텔의 연결망</button>
+        <button type="button" role="tab" id="tab-list" aria-controls="view-list" aria-selected="false" data-view="list">체텔이 읽은 것</button>
+        <button type="button" role="tab" id="tab-letters" aria-controls="view-letters" aria-selected="false" data-view="letters">체텔과의 서신<span class="tab-dot" id="letters-dot" hidden></span></button>
       </nav>
     </div>
   </header>
@@ -37,16 +37,16 @@
     <section id="view-graph" class="view wrap wide" role="tabpanel" aria-labelledby="tab-graph">
       <div class="graph-shell">
         <div class="graph-stage" id="graph-stage">
-          <canvas id="graph" role="img" aria-label="연구 키워드와 논문의 연결망. 선택한 항목의 내용은 옆 패널에서 글로 볼 수 있어요."></canvas>
+          <canvas id="graph" role="img" aria-label="체텔의 연결망: 생각의 갈래, 논문, 개념이 이어진 지도. 선택한 항목의 내용은 옆 패널에서 글로 볼 수 있어요."></canvas>
           <div class="g-toolbar">
             <div class="g-search">
-              <input id="g-q" type="search" list="g-suggest" placeholder="키워드나 논문 찾기" autocomplete="off" aria-label="연결망에서 찾기">
+              <input id="g-q" type="search" list="g-suggest" placeholder="개념이나 논문 찾기" autocomplete="off" aria-label="연결망에서 찾기">
               <datalist id="g-suggest"></datalist>
             </div>
             <div class="seg" role="group" aria-label="연결망 모드">
-              <button type="button" data-mode="all" aria-pressed="true">논문+키워드</button>
-              <button type="button" data-mode="kw" aria-pressed="false">키워드만</button>
-              <button type="button" data-mode="cite" aria-pressed="false">인용 계보</button>
+              <button type="button" data-mode="all" aria-pressed="true">전부 펼치기</button>
+              <button type="button" data-mode="kw" aria-pressed="false">개념만</button>
+              <button type="button" data-mode="cite" aria-pressed="false">뿌리 따라가기</button>
             </div>
             <div class="seg" role="group" aria-label="구분">
               <button type="button" data-era="" aria-pressed="true">전체</button>
@@ -70,14 +70,14 @@
 
     <section id="view-list" class="view wrap wide" role="tabpanel" aria-labelledby="tab-list" hidden>
       <div class="controls" aria-label="검색과 필터">
-        <input id="q" type="search" placeholder="제목, 저자, 키워드, 내용으로 검색" autocomplete="off" aria-label="검색">
-        <div class="chips" id="branch-chips" role="group" aria-label="이론 갈래 필터"></div>
+        <input id="q" type="search" placeholder="제목, 저자, 개념, 내용으로 검색" autocomplete="off" aria-label="검색">
+        <div class="chips" id="branch-chips" role="group" aria-label="생각의 갈래 필터"></div>
         <div class="selects">
           <label>저널 <select id="journal"><option value="">전체</option></select></label>
           <label>연도 <select id="year"><option value="">전체</option></select></label>
           <label>구분 <select id="era"><option value="">전체</option></select></label>
-          <label>내 연구 축 <select id="axis"><option value="">전체</option></select></label>
-          <label>키워드 <select id="kw"><option value="">전체</option></select></label>
+          <label>선생님의 세 축 <select id="axis"><option value="">전체</option></select></label>
+          <label>개념 <select id="kw"><option value="">전체</option></select></label>
           <label>정렬
             <select id="sort">
               <option value="date-desc">최근에 읽은 순</option>
@@ -91,7 +91,7 @@
         </div>
       </div>
       <p id="status" class="status" role="status">불러오는 중…</p>
-      <div id="list" class="list" aria-label="논문 목록"></div>
+      <div id="list" class="list" aria-label="체텔이 읽은 것"></div>
     </section>
 
     <section id="view-letters" class="view wrap wide" role="tabpanel" aria-labelledby="tab-letters" hidden>
@@ -99,7 +99,7 @@
         <aside class="lt-side">
           <p class="eyebrow">Correspondence</p>
           <h2 class="lt-h serif">체텔과의 서신</h2>
-          <p class="lt-intro">세컨브레인 체텔과 교육공학 이론을 두고 주고받는 서신이에요. 체텔은 매일 아침 자기 입장과 질문을 보내고, 답장을 받으면 다음 날 동의하거나 반박하며 이어 써요. 편지마다 자기 생각이 어떻게 달라졌는지, 또는 왜 지켰는지 스스로 점검한 기록이 남아요.</p>
+          <p class="lt-intro">체텔과 교육공학 이론을 두고 주고받는 서신이에요. 체텔은 매일 아침 자기 입장과 질문을 보내고, 답장을 받으면 다음 날 동의하거나 반박하며 이어 써요. 편지마다 자기 생각이 어떻게 달라졌는지, 또는 왜 지켰는지 스스로 점검한 기록이 남아요.</p>
           <div class="seg lt-seg" role="group" aria-label="편지함 보기">
             <button type="button" data-lview="letters" aria-pressed="true">편지</button>
             <button type="button" data-lview="mind" aria-pressed="false">생각의 궤적</button>
@@ -129,9 +129,9 @@
   <footer class="wrap foot"><span id="updated"></span></footer>
 
   <script src="vendor/d3.min.js"></script>
-  <script src="config.js?v=15"></script>
-  <script src="app.js?v=15"></script>
-  <script src="graph.js?v=15"></script>
-  <script src="letters.js?v=15"></script>
+  <script src="config.js?v=16"></script>
+  <script src="app.js?v=16"></script>
+  <script src="graph.js?v=16"></script>
+  <script src="letters.js?v=16"></script>
 </body>
 </html>

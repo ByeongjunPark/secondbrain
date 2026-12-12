@@ -184,7 +184,7 @@
     return `<div class="badges">${p.isMain ? '<span class="badge classic">본류</span>' : ""}${p.branchList.map(branchBadge).join("")}</div>`;
   }
   function axisLine(p) {
-    return p.axisList.length ? `<div class="axisline"><span>내 연구</span>${p.axisList.map(a => `<i class="${axisClass(a)}">${esc(a)}</i>`).join("")}</div>` : "";
+    return p.axisList.length ? `<div class="axisline"><span>선생님의 축</span>${p.axisList.map(a => `<i class="${axisClass(a)}">${esc(a)}</i>`).join("")}</div>` : "";
   }
   function shortAuthors(a) {
     const s = String(a || ""); const parts = s.split(/,\s*(?=[A-ZÀ-ÿ][^,]*\.)|;\s*|\s&\s/);
@@ -231,13 +231,13 @@
   function renderStats() {
     const ps = state.papers, bs = branchStats(ps);
     const tiles = [
-      ["논문", ps.length, "편"], ["이론 갈래", bs.length, "갈래"],
-      ["키워드", SB.keywords.size, "개"], ["본류", ps.filter(p => p.isMain).length, "편"]
+      ["읽은 논문", ps.length, "편"], ["생각의 갈래", bs.length, "갈래"],
+      ["붙든 개념", SB.keywords.size, "개"], ["거슬러 간 뿌리", ps.filter(p => p.isMain).length, "편"]
     ];
     $("#stats").innerHTML = tiles.map(([l, n, u]) => `<div class="tile"><span class="tl">${l}</span><b>${n}</b><span class="tu">${u}</span></div>`).join("");
     const total = bs.reduce((a, [, n]) => a + n, 0) || 1;
     $("#branchbar").innerHTML = bs.length ? `
-      <div class="bar" role="img" aria-label="이론 갈래 분포">${bs.map(([b, n]) => `<span style="--c:${branchColor(b)};flex:${n}" title="${esc(b)} ${n}편"></span>`).join("")}</div>
+      <div class="bar" role="img" aria-label="생각의 갈래 분포">${bs.map(([b, n]) => `<span style="--c:${branchColor(b)};flex:${n}" title="${esc(b)} ${n}편"></span>`).join("")}</div>
       <div class="bar-legend">${bs.map(([b, n]) => `<button type="button" data-goto-branch="${esc(b)}" style="--c:${branchColor(b)}"><i></i>${esc(b)}<b>${n}</b></button>`).join("")}</div>` : "";
   }
   function render() {

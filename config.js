@@ -12,6 +12,6 @@ window.SECOND_BRAIN_CONFIG = {
   LETTERS_FALLBACK_CSV: "data/letters.csv",
   // 편지를 쓰는 세컨브레인의 이름. 루만이 메모 상자(Zettelkasten)를 대화 상대로 삼았던 데서 따옴
   LETTER_SENDER: "체텔",
-  TITLE: "논문 세컨브레인",
+  TITLE: "체텔의 머릿속",
   AXES: ["피드백 리터러시", "페이딩 설계", "학습자 주체성·SRL"]
 };

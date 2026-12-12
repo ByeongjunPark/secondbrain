@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const stage = $("#graph-stage"), canvas = $("#graph"), ctx = canvas.getContext("2d");
   const panel = $("#g-panel-body"), empty = $("#g-empty");
-  if (!d3) { empty.hidden = false; empty.textContent = "연결망을 그리는 도구를 불러오지 못했어요. 논문 목록 보기를 이용해 주세요."; return; }
+  if (!d3) { empty.hidden = false; empty.textContent = "연결망을 그리는 도구를 불러오지 못했어요. 「체텔이 읽은 것」 보기를 이용해 주세요."; return; }
 
   const C = {
     ax1: "#4fd1b0", ax2: "#f5b056", ax3: "#b39cff", kw: "#8fa3bf",
@@ -336,29 +336,29 @@
       const recent = [...ps].sort((a, b) => (b.date || "").localeCompare(a.date || "") || b._i - a._i).slice(0, 6);
       panel.innerHTML = `
         <p class="kind">Overview</p>
-        <h2 class="serif">연구 지도</h2>
-        <p class="hint">큰 빛나는 점은 이론 갈래, 채운 점은 논문, 빈 고리는 키워드예요. 점을 누르면 이어진 내용이 여기에 나와요. 끌어서 옮기고, 두 손가락이나 휠로 확대해요.</p>
-        <h3>이론 갈래</h3><div class="kwcloud">${SB.branchStats(ps).map(([b, c]) => `<button type="button" class="kwbtn br" style="--c:${SB.branchColor(b)}" data-node="b:${esc(b)}"><i></i>${esc(b)}<small>${c}</small></button>`).join("")}</div>
-        <h3>자주 나온 키워드</h3><div class="kwcloud">${topKeywords(ps, 24)}</div>
+        <h2 class="serif">체텔의 연결망</h2>
+        <p class="hint">큰 빛나는 점은 생각의 갈래, 채운 점은 논문, 빈 고리는 체텔이 붙든 개념이에요. 점을 누르면 이어진 내용이 여기에 나와요. 끌어서 옮기고, 두 손가락이나 휠로 확대해요.</p>
+        <h3>생각의 갈래</h3><div class="kwcloud">${SB.branchStats(ps).map(([b, c]) => `<button type="button" class="kwbtn br" style="--c:${SB.branchColor(b)}" data-node="b:${esc(b)}"><i></i>${esc(b)}<small>${c}</small></button>`).join("")}</div>
+        <h3>자주 붙든 개념</h3><div class="kwcloud">${topKeywords(ps, 24)}</div>
         <h3>최근에 읽은 논문</h3><ul class="plist">${recent.map(paperItem).join("")}</ul>`;
       return;
     }
     if (n.type === "kw") {
       const e = SB.keywords.get(n.key) || { papers: n.papers, label: n.label };
       panel.innerHTML = `
-        <p class="kind">Keyword · ${e.papers.length}편</p>
+        <p class="kind">Concept · ${e.papers.length}편</p>
         <h2>${esc(e.label)}</h2>
-        <h3>이 키워드가 나온 논문</h3><ul class="plist">${e.papers.map(paperItem).join("")}</ul>
-        <h3>함께 나온 키워드</h3><div class="kwcloud">${topKeywords(e.papers, 14, n.key) || '<span class="hint">아직 없어요</span>'}</div>
+        <h3>이 개념이 나온 논문</h3><ul class="plist">${e.papers.map(paperItem).join("")}</ul>
+        <h3>함께 붙든 개념</h3><div class="kwcloud">${topKeywords(e.papers, 14, n.key) || '<span class="hint">아직 없어요</span>'}</div>
         <div class="panel-actions"><button type="button" class="btn" data-list-kw="${esc(n.key)}">목록에서 모아 보기</button></div>`;
       return;
     }
     if (n.type === "axis") {
       const aps = ps.filter(p => p.branchList.includes(n.label));
       panel.innerHTML = `
-        <p class="kind">Theory Branch · ${aps.length}편</p>
+        <p class="kind">Line of Thought · ${aps.length}편</p>
         <h2 class="serif" style="color:${n.col}">${esc(n.label)}</h2>
-        <h3>이 갈래의 핵심 키워드</h3><div class="kwcloud">${topKeywords(aps, 18) || '<span class="hint">아직 없어요</span>'}</div>
+        <h3>이 갈래의 핵심 개념</h3><div class="kwcloud">${topKeywords(aps, 18) || '<span class="hint">아직 없어요</span>'}</div>
         <h3>논문</h3><ul class="plist">${aps.map(paperItem).join("")}</ul>`;
       return;
     }
@@ -372,8 +372,8 @@
       <p class="hint">${esc(p.authors || "")}${p.year ? ` (${esc(p.year)})` : ""}${p.journal ? ". " + esc(p.journal) : ""}</p>
       <div class="badges" style="margin-top:10px">${p.isMain ? '<span class="badge classic">본류</span>' : ""}${p.branchList.map(SB.branchBadge).join("")}</div>
       ${p.aim ? `<h3>연구 목적</h3><p class="hint" style="color:var(--text)">${esc(p.aim)}</p>` : ""}
-      ${p.keywordList.length ? `<h3>키워드</h3><div class="kwcloud">${p.keywordList.map(l => kwBtn(SB.normKey(l), l)).join("")}</div>` : ""}
-      ${p.schema ? `<h3>내 연구 스키마 확장</h3><p class="hint" style="color:var(--text)">${esc(p.schema)}</p>` : ""}
+      ${p.keywordList.length ? `<h3>개념</h3><div class="kwcloud">${p.keywordList.map(l => kwBtn(SB.normKey(l), l)).join("")}</div>` : ""}
+      ${p.schema ? `<h3>선생님의 세 축으로 넓히기</h3><p class="hint" style="color:var(--text)">${esc(p.schema)}</p>` : ""}
       ${from}${down}
       <div class="panel-actions">
         <button type="button" class="btn primary" data-open="${p._i}">요약 전체 보기</button>
@@ -405,7 +405,7 @@
   function renderLegend(papers) {
     const bs = SB.branchStats(papers);
     document.getElementById("g-legend").innerHTML =
-      `<span><i class="lg lg-hub"></i>이론 갈래</span><span><i class="lg lg-paper"></i>논문</span><span><i class="lg lg-kw"></i>키워드</span><span><i class="lg lg-classic"></i>본류</span><span><i class="lg lg-cite"></i>인용 사슬</span>`;
+      `<span><i class="lg lg-hub"></i>생각의 갈래</span><span><i class="lg lg-paper"></i>논문</span><span><i class="lg lg-kw"></i>개념</span><span><i class="lg lg-classic"></i>본류</span><span><i class="lg lg-cite"></i>인용 사슬</span>`;
   }
 
   // ---------- 찾기·모드 ----------
