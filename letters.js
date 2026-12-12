@@ -15,11 +15,10 @@
   };
   const HEADERS = Object.keys(FIELDS);
   const SENDER = CFG.LETTER_SENDER || "세컨브레인";
-  const hEl = document.querySelector(".lt-h"); if (hEl) {
-    const c = SENDER.charCodeAt(SENDER.length - 1);
-    const batchim = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 !== 0 : false;
-    hEl.textContent = `${SENDER}${batchim ? "과" : "와"}의 서신`;
-  }
+  const SC = SENDER.charCodeAt(SENDER.length - 1);
+  const SB_JONG = SC >= 0xAC00 && SC <= 0xD7A3 ? (SC - 0xAC00) % 28 !== 0 : false;
+  const SENDER_I = SENDER + (SB_JONG ? "이" : "가");
+  const hEl = document.querySelector(".lt-h"); if (hEl) hEl.textContent = `${SENDER}${SB_JONG ? "과" : "와"}의 서신`;
   const st = { letters: [], raw: [], view: "letters", newestFirst: true, loaded: false, error: "" };
 
   // ---------- 불러오기 ----------
@@ -169,7 +168,7 @@
     const path = pts.length > 1 ? `<polyline points="${pts.map(l => `${x(l)},${y(l.conf)}`).join(" ")}" class="ln"/>` : "";
     const dots = pts.map(l => `<g class="pt" data-goto-letter="${l.n}" tabindex="0" role="button" aria-label="편지 ${esc(l.no)}, 확신도 ${l.conf}"><circle cx="${x(l)}" cy="${y(l.conf)}" r="6"/><text x="${x(l)}" y="${H - 8}" class="ax" text-anchor="middle">${esc(l.no)}</text></g>`).join("");
     return `<figure class="mind-chart">
-      <figcaption>편지별 확신도 <span>(세컨브레인이 스스로 매긴 값, 1~5)</span></figcaption>
+      <figcaption>편지별 확신도 <span>(${SENDER_I} 스스로 매긴 값, 1~5)</span></figcaption>
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="편지 번호에 따른 확신도 변화">${grid}${path}${dots}</svg>
     </figure>`;
   }
