@@ -177,7 +177,8 @@
       if (n.x == null) continue;
       const inF = fs && fs.has(n.id), isF = n === hover || n === selected;
       if (fs && !inF && n.type !== "axis") continue;
-      if (n.type === "kw" && !inF && !isF && n.count < 2 && k < 1.4) continue;
+      if (n.type === "kw" && !inF && !isF && n.count < (W < 600 ? 3 : 2) && k < 1.4) continue;
+      if (n.type === "paper" && !inF && !isF && W < 600 && !n.isMain && k < 1.3) continue;
       let pr, size = 12, weight = 500, text = n.label, color = C.text;
       if (n.type === "axis") { pr = 1000 + n.count; size = 15; weight = 700; color = n.col; }
       else if (n.type === "kw") { pr = 100 + n.count * 10; size = 11.5 + Math.min(4, n.count - 1); color = inF || !fs ? "#d7dce6" : C.muted; }
@@ -200,7 +201,7 @@
       let x = null, y = null, box = null;
       for (const [tx, ty] of tries) {
         const b = at(tx, ty);
-        if (b[2] < 0 || b[0] > W || b[3] < 0 || b[1] > H) continue;
+        if (b[0] < 2 || b[2] > W - 2 || b[1] < 2 || b[3] > H - 2) continue;
         if (c.pr >= 5000 || !hit(b)) { x = tx; y = ty; box = b; break; }
       }
       if (y == null && n.type === "axis") { x = n.x; y = n.y + off; box = at(x, y); }
