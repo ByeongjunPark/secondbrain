@@ -45,7 +45,7 @@
       const tally = {};
       ps.forEach(p => p.branchList.forEach(b => { tally[b] = (tally[b] || 0) + 1; }));
       const best = Object.entries(tally).sort((a, b) => b[1] - a[1]);
-      const hub = best.length && (best.length === 1 || best[0][1] > best[1][1]) ? best[0][0] : null;
+      const hub = best.length ? (best.length === 1 || best[0][1] > best[1][1] ? best[0][0] : (ps[0].branchList[0] || best[0][0])) : null;
       const e = SB.keywords.get(k);
       return add({ id: "k:" + k, type: "kw", key: k, label: e ? e.label : k, hub, col: hub ? SB.branchColor(hub) : C.kw, count: ps.length, papers: ps,
         r: 3.6 + 2.7 * Math.sqrt(ps.length) });
@@ -53,7 +53,7 @@
 
     if (mode !== "kw") {
       papers.forEach(p => add({ id: "p:" + p._i, type: "paper", paper: p, label: p.title, isMain: p.isMain,
-        col: p.branchList.length ? SB.branchColor(p.branchList[0]) : C.paper, r: p.isMain ? 7.5 : 6.5 }));
+        col: p.branchList.length ? SB.branchColor(p.branchList[0]) : C.paper, r: p.isMain ? 10 : 9 }));
       papers.forEach(p => p.citedFromPapers.forEach(src => link("p:" + p._i, "p:" + src._i, "cite")));
       papers.forEach(p => p.branchList.forEach(b => link("p:" + p._i, "b:" + b, "axis")));
     }
@@ -91,10 +91,10 @@
     const many = nodes.length > 160;
     sim = d3.forceSimulation(nodes)
       .force("link", d3.forceLink(links).id(d => d.id)
-        .distance(l => ({ axis: 120, kw: 52, cite: 80, co: 70 }[l.type] || 60))
+        .distance(l => ({ axis: 150, kw: 72, cite: 90, co: 80 }[l.type] || 60))
         .strength(l => ({ axis: 0.12, kw: 0.55, cite: 0.7, co: Math.min(0.9, 0.25 + 0.15 * l.w) }[l.type] || 0.4)))
       .force("charge", d3.forceManyBody().strength(d => d.type === "axis" ? -900 : d.type === "kw" ? -150 - 30 * Math.sqrt(d.count) : -170).distanceMax(many ? 420 : 640))
-      .force("collide", d3.forceCollide(d => d.r + (d.type === "axis" ? 18 : 5)).iterations(2))
+      .force("collide", d3.forceCollide(d => d.r + (d.type === "axis" ? 30 : d.type === "paper" ? 14 : 7)).iterations(2))
       .force("x", d3.forceX(0).strength(0.035))
       .force("y", d3.forceY(0).strength(0.045))
       .alphaDecay(0.028)
@@ -171,14 +171,14 @@
 
     // 글자
     ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
-    const small = nodes.length < 45;
+    const small = nodes.length < 110, fewPapers = nodes.filter(n => n.type === "paper").length <= 40;
     for (const n of nodes) {
       if (n.x == null) continue;
       const inF = fs && fs.has(n.id), isF = n === hover || n === selected;
       let show = false, size = 12, weight = 500, text = n.label, color = C.text;
       if (n.type === "axis") { show = true; size = 15; weight = 700; color = n.col; }
       else if (n.type === "kw") { show = inF || small || n.count >= 2 || k > 1.25; size = 12 + Math.min(4, n.count - 1); color = inF || !fs ? "#d7dce6" : C.muted; }
-      else { show = isF || (inF && (hover || selected).type !== "paper") || k > 1.9 || small; size = 11.5; weight = 600; text = trunc(n.label, isF ? 70 : 30); color = n.isMain ? C.main : "#f3f5f9"; }
+      else { show = isF || (inF && (hover || selected).type !== "paper") || k > 1.9 || fewPapers; size = 12; weight = 600; text = trunc(n.label, isF ? 70 : 28); color = n.isMain ? C.main : "#f3f5f9"; }
       if (!show) continue;
       if (fs && !inF) { if (n.type !== "axis") continue; ctx.globalAlpha = 0.25; } else ctx.globalAlpha = 1;
       ctx.font = `${weight} ${size / k}px "Pretendard Variable", Pretendard, system-ui, sans-serif`;
