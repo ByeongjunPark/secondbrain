@@ -456,3 +456,80 @@ dialog article { padding: 28px 30px 34px; position: relative; }
 .kind-sum { display: flex; flex-wrap: wrap; gap: 6px; margin: -14px 0 26px; }
 /* 편지함의 .kind 배지와 이름이 겹쳐 연결망 패널 머리말에 테두리가 생기지 않게 */
 .g-panel .kind { border: 0; padding: 0; border-radius: 0; }
+
+/* ---------- 답장 쓰기 ---------- */
+.lt-form { margin-top: 6px; }
+.lt-form textarea { width: 100%; min-height: 150px; resize: vertical; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text); font: inherit; font-size: 15.5px; line-height: 1.8; }
+.lt-form textarea:focus, .lt-secret:focus { outline: 2px solid var(--ax1); outline-offset: 1px; border-color: transparent; }
+.lt-form textarea:disabled { opacity: .55; cursor: not-allowed; }
+.lt-form-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.lt-form-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+.lt-count { font-family: var(--mono); font-size: 12px; color: var(--faint); }
+.lt-secret { width: 170px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text); font: inherit; font-size: 14px; }
+.lt-form .btn.primary { background: var(--ax1); border-color: var(--ax1); }
+.lt-form .btn:disabled { opacity: .5; cursor: not-allowed; }
+.lt-form-msg { margin: 8px 0 0 !important; font-size: 13.5px !important; color: var(--muted); min-height: 1em; }
+.lt-form-msg:empty { display: none; }
+.lt-form-msg.ok { color: var(--ax1); }
+.lt-form-msg.err { color: #ff8fa3; }
+.lt-forget { font-size: 12.5px; margin-top: 6px; }
+.lt-more { margin-top: 12px; }
+.lt-more > summary { cursor: pointer; font-size: 13px; color: var(--ax1); list-style: none; }
+.lt-more > summary::-webkit-details-marker { display: none; }
+.lt-more > summary::before { content: "+ "; font-family: var(--mono); }
+.lt-more[open] > summary::before { content: "− "; }
+
+/* ---------- 생각의 궤적 지표 ---------- */
+.mind-note { margin: 0 0 18px; padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(232,200,114,.3); background: rgba(232,200,114,.05); font-size: 13.5px; line-height: 1.7; color: var(--muted); }
+.mind-h { margin: 28px 0 14px; font-size: 15px; font-weight: 700; letter-spacing: .02em; }
+.mind-h span { font-weight: 400; color: var(--faint); font-size: 13px; margin-left: 6px; }
+.mstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.mstat { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); display: flex; flex-direction: column; gap: 2px; }
+.mstat span { font-size: 12px; color: var(--faint); }
+.mstat b { font-size: 24px; font-weight: 700; color: var(--text); font-family: var(--mono); }
+.mstat small { font-size: 11.5px; color: var(--faint); }
+.mind-chart .ln2 { fill: none; stroke-width: 1.6; stroke-dasharray: 4 3; }
+.mind-chart .pt2 { stroke: var(--bg); stroke-width: 1.5; }
+.mc-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 6px; font-size: 12.5px; color: var(--muted); }
+.mc-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.mind-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 14px; }
+.mind-two .mind-chart { margin-bottom: 14px; }
+.dbars { list-style: none; margin: 8px 0 6px; padding: 0; display: grid; gap: 8px; }
+.dbars li { display: grid; grid-template-columns: 78px 1fr 22px 38px; align-items: center; gap: 8px; font-size: 13px; }
+.dk { color: var(--muted); }
+.db { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.db i { display: block; height: 100%; border-radius: 99px; background: var(--classic); }
+.db i.k-keep { background: #a6bcff; } .db i.k-widen { background: var(--ax1); } .db i.k-revise { background: var(--ax2); } .db i.k-flip { background: #ff8fa3; } .db i.k-new { background: var(--ax3); }
+.db i.a-0 { background: var(--ax1); } .db i.a-1 { background: #a6bcff; } .db i.a-2 { background: #ff8fa3; } .db i.a-3 { background: var(--ax3); }
+.db i.m-0 { background: var(--ax1); } .db i.m-1 { background: var(--classic); } .db i.m-2 { background: var(--ax3); }
+.dbars b { font-family: var(--mono); font-size: 12.5px; text-align: right; }
+.dbars small { font-family: var(--mono); font-size: 11.5px; color: var(--faint); text-align: right; }
+.small { font-size: 13px; }
+.bg-stats { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); margin: 4px 0 12px; }
+.bg-stats b { color: var(--text); }
+.bg-stats small { color: var(--faint); }
+.bgrid-wrap { overflow-x: auto; margin: 0 -4px 8px; padding: 0 4px; }
+.bgrid, .ptable { border-collapse: collapse; font-size: 13px; min-width: 100%; }
+.bgrid th, .bgrid td, .ptable th, .ptable td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: center; white-space: nowrap; }
+.bgrid thead th, .ptable thead th { font-weight: 600; color: var(--faint); font-size: 12px; }
+.bgrid tbody th { text-align: left; font-weight: 400; color: var(--muted); }
+.bgrid tbody th i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
+.bgrid .cell { display: inline-block; width: 16px; height: 16px; border-radius: 4px; background: var(--c); }
+.bgrid .cell.d { background: transparent; border: 1.5px solid var(--c); }
+.num { font-family: var(--mono); }
+.ptable td small { color: var(--faint); }
+.att { font-size: 12px; color: var(--muted); }
+.q-list { margin: 12px 0 0; display: grid; gap: 10px; }
+.q-item { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
+.q-item dt { font-size: 12px; color: var(--faint); letter-spacing: .04em; padding-top: 3px; }
+.q-item dd { margin: 0; font-size: 14.5px; line-height: 1.75; }
+.q-item dd.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cpt { font-size: 12.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border-2); color: var(--muted); }
+@media (max-width: 600px) {
+  .q-item { grid-template-columns: 1fr; gap: 2px; }
+  .lt-secret { width: 100%; }
+  .lt-form-act { width: 100%; }
+  .lt-form-act .btn { flex: 1; }
+  .dbars li { grid-template-columns: 70px 1fr 20px 34px; }
+  .mstat b { font-size: 20px; }
+}
