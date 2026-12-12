@@ -14,7 +14,7 @@ window.SECOND_BRAIN_CONFIG = {
   LETTER_SENDER: "체텔",
   // 사이트에서 쓴 답장을 시트에 적는 Apps Script 웹앱 주소 (apps-script/reply.gs 를 배포해서 나온 /exec 주소)
   // 비워 두면 답장 칸이 잠겨 있어요.
-  REPLY_ENDPOINT: "",
+  REPLY_ENDPOINT: "https://script.google.com/macros/s/AKfycbwqHIG5VvfgENH1mgi9X5WUx89XipDryVKQ_8rFgE2gasEezyKyTrlFbNeBpKqjYR5v/exec",
   TITLE: "체텔의 머릿속",
   AXES: ["피드백 리터러시", "페이딩 설계", "학습자 주체성·SRL"]
 };
