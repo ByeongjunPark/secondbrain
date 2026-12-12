@@ -187,7 +187,9 @@
       cands.push({ n, pr, size, weight, text, color, dim: fs && !inF });
     }
     cands.sort((a, b) => b.pr - a.pr);
-    const boxes = [];
+    const boxes = obstacles();
+    const nObs = boxes.length;
+    const hitObs = b => boxes.slice(0, nObs).some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
     for (const c of cands) {
       const { n } = c;
       ctx.font = `${c.weight} ${c.size / k}px "Pretendard Variable", Pretendard, system-ui, sans-serif`;
@@ -202,9 +204,15 @@
       for (const [tx, ty] of tries) {
         const b = at(tx, ty);
         if (b[0] < 2 || b[2] > W - 2 || b[1] < 2 || b[3] > H - 2) continue;
-        if (c.pr >= 5000 || !hit(b)) { x = tx; y = ty; box = b; break; }
+        if (c.pr >= 5000 ? !hitObs(b) : !hit(b)) { x = tx; y = ty; box = b; break; }
       }
-      if (y == null && n.type === "axis") { x = n.x; y = n.y + off; box = at(x, y); }
+      if (y == null && n.type === "axis") {
+        for (const [tx, ty] of tries) {
+          const b = at(tx, ty);
+          if (b[0] < 2 || b[2] > W - 2 || b[1] < 2 || b[3] > H - 2 || hitObs(b)) continue;
+          x = tx; y = ty; box = b; break;
+        }
+      }
       if (y == null) continue;
       boxes.push(box);
       ctx.globalAlpha = c.dim ? 0.3 : 1;
@@ -222,6 +230,23 @@
   const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
 
   // ---------- 크기·확대 ----------
+  function obstacles() {
+    const sr = stage.getBoundingClientRect(), out = [];
+    stage.querySelectorAll(".g-toolbar > *, .g-legend, .g-zoom").forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      out.push([r.left - sr.left - 4, r.top - sr.top - 4, r.right - sr.left + 4, r.bottom - sr.top + 4]);
+    });
+    return out;
+  }
+  function chromeEdges() {
+    const sr = stage.getBoundingClientRect();
+    let top = 0, bottom = 0;
+    stage.querySelectorAll(".g-toolbar > *").forEach(el => { const r = el.getBoundingClientRect(); if (r.height) top = Math.max(top, r.bottom - sr.top); });
+    const lg = stage.querySelector(".g-legend"), r = lg && lg.getBoundingClientRect();
+    if (r && r.height) bottom = sr.bottom - r.top;
+    return { top, bottom };
+  }
   function resize() {
     const r = stage.getBoundingClientRect();
     if (!r.width || !r.height) return;
@@ -236,10 +261,11 @@
     if (!W || !nodes.length) return;
     const xs = nodes.map(n => n.x).filter(Number.isFinite), ys = nodes.map(n => n.y).filter(Number.isFinite);
     if (!xs.length) return;
-    const pad = W < 600 ? 64 : 90, top = W < 600 ? 110 : 80;
+    const ce = chromeEdges();
+    const pad = W < 600 ? 56 : 80, top = Math.max(W < 600 ? 110 : 80, ce.top + 44), bot = Math.max(pad, ce.bottom + 36);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const k = Math.max(0.2, Math.min(2.4, Math.min((W - 2 * pad) / Math.max(1, x1 - x0), (H - pad - top) / Math.max(1, y1 - y0))));
-    const tr = d3.zoomIdentity.translate(W / 2 - k * (x0 + x1) / 2, top + (H - pad - top) / 2 - k * (y0 + y1) / 2).scale(k);
+    const k = Math.max(0.2, Math.min(2.4, Math.min((W - 2 * pad) / Math.max(1, x1 - x0), (H - bot - top) / Math.max(1, y1 - y0))));
+    const tr = d3.zoomIdentity.translate(W / 2 - k * (x0 + x1) / 2, top + (H - bot - top) / 2 - k * (y0 + y1) / 2).scale(k);
     const sel = d3.select(canvas);
     (animate && !reduced ? sel.transition().duration(500) : sel).call(zoom.transform, tr);
   }
@@ -379,8 +405,7 @@
   function renderLegend(papers) {
     const bs = SB.branchStats(papers);
     document.getElementById("g-legend").innerHTML =
-      bs.map(([b]) => `<span><i class="dot" style="background:${SB.branchColor(b)};box-shadow:0 0 8px ${SB.branchColor(b)}"></i>${esc(b)}</span>`).join("") +
-      `<span class="sep"></span><span><i class="dot paper"></i>논문</span><span><i class="dot kw"></i>키워드</span><span><i class="dot classic"></i>본류</span><span><i class="line cite"></i>인용 사슬</span>`;
+      `<span><i class="lg lg-hub"></i>이론 갈래</span><span><i class="lg lg-paper"></i>논문</span><span><i class="lg lg-kw"></i>키워드</span><span><i class="lg lg-classic"></i>본류</span><span><i class="lg lg-cite"></i>인용 사슬</span>`;
   }
 
   // ---------- 찾기·모드 ----------
