@@ -116,7 +116,8 @@
     ctx.clearRect(0, 0, W, H);
     ctx.save();
     ctx.translate(t.x, t.y); ctx.scale(t.k, t.k);
-    const fs = focusSet(), k = t.k;
+    const fs = focusSet(), k = t.k, grow = k < 1 ? Math.pow(1 / k, 0.75) : 1;
+    const R = (n) => n.r * grow;
 
     // 선
     for (const l of links) {
@@ -133,7 +134,7 @@
       if (l.type === "cite") {
         ctx.setLineDash([]);
         // 화살표: 본류(target) 쪽을 가리킴 → 거슬러 올라간 방향
-        const ang = Math.atan2(g.y - s.y, g.x - s.x), r = g.r + 3, ax = g.x - Math.cos(ang) * r, ay = g.y - Math.sin(ang) * r, a = 7 / k;
+        const ang = Math.atan2(g.y - s.y, g.x - s.x), r = R(g) + 3, ax = g.x - Math.cos(ang) * r, ay = g.y - Math.sin(ang) * r, a = 7 / k;
         ctx.fillStyle = color; ctx.beginPath();
         ctx.moveTo(ax, ay); ctx.lineTo(ax - Math.cos(ang - 0.45) * a, ay - Math.sin(ang - 0.45) * a);
         ctx.lineTo(ax - Math.cos(ang + 0.45) * a, ay - Math.sin(ang + 0.45) * a); ctx.closePath(); ctx.fill();
@@ -148,41 +149,41 @@
       ctx.globalAlpha = dim ? 0.13 : 1;
       if (n.type === "axis") {
         ctx.shadowColor = col; ctx.shadowBlur = dim ? 0 : 22;
-        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, 7); ctx.fill();
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(n.x, n.y, R(n), 0, 7); ctx.fill();
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 1.2 / k; ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 4, 0, 7); ctx.stroke();
+        ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 1.2 / k; ctx.beginPath(); ctx.arc(n.x, n.y, R(n) + 4, 0, 7); ctx.stroke();
       } else if (n.type === "kw") {
         ctx.fillStyle = "rgba(10,12,17,.85)"; ctx.strokeStyle = col; ctx.lineWidth = (isF ? 2.2 : 1.3) / k;
-        ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(n.x, n.y, R(n), 0, 7); ctx.fill(); ctx.stroke();
       } else if (n.isMain) {
-        const r = n.r * 1.25;
+        const r = R(n) * 1.25;
         ctx.shadowColor = C.main; ctx.shadowBlur = dim ? 0 : 14;
         ctx.fillStyle = C.main; ctx.beginPath();
         ctx.moveTo(n.x, n.y - r); ctx.lineTo(n.x + r, n.y); ctx.lineTo(n.x, n.y + r); ctx.lineTo(n.x - r, n.y); ctx.closePath(); ctx.fill();
         ctx.shadowBlur = 0; ctx.strokeStyle = col; ctx.lineWidth = 2 / k; ctx.stroke();
       } else {
         ctx.shadowColor = col; ctx.shadowBlur = dim ? 0 : 8;
-        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, 7); ctx.fill();
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(n.x, n.y, R(n), 0, 7); ctx.fill();
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.4 / k; ctx.beginPath(); ctx.arc(n.x, n.y, n.r * 0.42, 0, 7); ctx.stroke();
+        ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.4 / k; ctx.beginPath(); ctx.arc(n.x, n.y, R(n) * 0.42, 0, 7); ctx.stroke();
       }
-      if (isF) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5 / k; ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 5 / k + 2, 0, 7); ctx.stroke(); }
+      if (isF) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5 / k; ctx.beginPath(); ctx.arc(n.x, n.y, R(n) + 5 / k + 2, 0, 7); ctx.stroke(); }
     }
 
     // 글자
     ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
-    const small = nodes.length < 110, fewPapers = nodes.filter(n => n.type === "paper").length <= 40;
+    const small = nodes.length < 40, fewPapers = nodes.filter(n => n.type === "paper").length <= 40;
     for (const n of nodes) {
       if (n.x == null) continue;
       const inF = fs && fs.has(n.id), isF = n === hover || n === selected;
       let show = false, size = 12, weight = 500, text = n.label, color = C.text;
       if (n.type === "axis") { show = true; size = 15; weight = 700; color = n.col; }
-      else if (n.type === "kw") { show = inF || small || n.count >= 2 || k > 1.25; size = 12 + Math.min(4, n.count - 1); color = inF || !fs ? "#d7dce6" : C.muted; }
+      else if (n.type === "kw") { show = inF || small || n.count >= 2 || k > 1.1; size = 12 + Math.min(4, n.count - 1); color = inF || !fs ? "#d7dce6" : C.muted; }
       else { show = isF || (inF && (hover || selected).type !== "paper") || k > 1.9 || fewPapers; size = 12; weight = 600; text = trunc(n.label, isF ? 70 : 28); color = n.isMain ? C.main : "#f3f5f9"; }
       if (!show) continue;
       if (fs && !inF) { if (n.type !== "axis") continue; ctx.globalAlpha = 0.25; } else ctx.globalAlpha = 1;
       ctx.font = `${weight} ${size / k}px "Pretendard Variable", Pretendard, system-ui, sans-serif`;
-      const y = n.y + n.r + 4 / k;
+      const y = n.y + R(n) + 4 / k;
       ctx.strokeStyle = C.halo; ctx.lineWidth = 3.5 / k; ctx.strokeText(text, n.x, y);
       ctx.fillStyle = color; ctx.fillText(text, n.x, y);
     }
@@ -229,10 +230,10 @@
   function nodeAt(px, py) {
     const [x, y] = t.invert([px, py]);
     let best = null, bd = Infinity;
-    const tol = 8 / t.k;
+    const tol = 8 / t.k, grow = t.k < 1 ? Math.pow(1 / t.k, 0.75) : 1;
     for (const n of nodes) {
       const d = Math.hypot(n.x - x, n.y - y);
-      if (d < n.r + tol && d < bd) { best = n; bd = d; }
+      if (d < n.r * grow + tol && d < bd) { best = n; bd = d; }
     }
     return best;
   }
