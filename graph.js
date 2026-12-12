@@ -93,10 +93,10 @@
       .force("link", d3.forceLink(links).id(d => d.id)
         .distance(l => ({ axis: 150, kw: 72, cite: 90, co: 80 }[l.type] || 60))
         .strength(l => ({ axis: 0.12, kw: 0.55, cite: 0.7, co: Math.min(0.9, 0.25 + 0.15 * l.w) }[l.type] || 0.4)))
-      .force("charge", d3.forceManyBody().strength(d => d.type === "axis" ? -900 : d.type === "kw" ? -150 - 30 * Math.sqrt(d.count) : -170).distanceMax(many ? 420 : 640))
+      .force("charge", d3.forceManyBody().strength(d => d.type === "axis" ? -900 : d.type === "kw" ? -150 - 30 * Math.sqrt(d.count) : -170).distanceMax(many ? 520 : 640))
       .force("collide", d3.forceCollide(d => d.r + (d.type === "axis" ? 30 : d.type === "paper" ? 14 : 7)).iterations(2))
-      .force("x", d3.forceX(0).strength(0.035))
-      .force("y", d3.forceY(0).strength(0.045))
+      .force("x", d3.forceX(0).strength(many ? 0.02 : 0.035))
+      .force("y", d3.forceY(0).strength(many ? 0.028 : 0.045))
       .alphaDecay(0.028)
       .on("tick", () => { draw(); if (!userMoved && sim.alpha() > 0.05 && ticks++ % 8 === 0) fit(false); })
       .on("end", () => { if (!userMoved) fit(true); });
@@ -170,22 +170,36 @@
       if (isF) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5 / k; ctx.beginPath(); ctx.arc(n.x, n.y, R(n) + 5 / k + 2, 0, 7); ctx.stroke(); }
     }
 
-    // 글자
+    // 글자: 중요한 것부터 그리고, 이미 그린 이름표와 겹치면 건너뛰어요
     ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
-    const small = nodes.length < 40, fewPapers = nodes.filter(n => n.type === "paper").length <= 40;
+    const cands = [];
     for (const n of nodes) {
       if (n.x == null) continue;
       const inF = fs && fs.has(n.id), isF = n === hover || n === selected;
-      let show = false, size = 12, weight = 500, text = n.label, color = C.text;
-      if (n.type === "axis") { show = true; size = 15; weight = 700; color = n.col; }
-      else if (n.type === "kw") { show = inF || small || n.count >= 2 || k > 1.1; size = 12 + Math.min(4, n.count - 1); color = inF || !fs ? "#d7dce6" : C.muted; }
-      else { show = isF || (inF && (hover || selected).type !== "paper") || k > 1.9 || fewPapers; size = 12; weight = 600; text = trunc(n.label, isF ? 70 : 28); color = n.isMain ? C.main : "#f3f5f9"; }
-      if (!show) continue;
-      if (fs && !inF) { if (n.type !== "axis") continue; ctx.globalAlpha = 0.25; } else ctx.globalAlpha = 1;
-      ctx.font = `${weight} ${size / k}px "Pretendard Variable", Pretendard, system-ui, sans-serif`;
+      if (fs && !inF && n.type !== "axis") continue;
+      if (n.type === "kw" && !inF && !isF && n.count < 2 && k < 1.4) continue;
+      let pr, size = 12, weight = 500, text = n.label, color = C.text;
+      if (n.type === "axis") { pr = 1000 + n.count; size = 15; weight = 700; color = n.col; }
+      else if (n.type === "kw") { pr = 100 + n.count * 10; size = 11.5 + Math.min(4, n.count - 1); color = inF || !fs ? "#d7dce6" : C.muted; }
+      else { pr = 300 + (n.isMain ? 5 : 0); size = 12; weight = 600; text = trunc(n.label, isF ? 70 : 26); color = n.isMain ? C.main : "#f3f5f9"; }
+      if (isF) pr += 5000; else if (inF) pr += 2000;
+      cands.push({ n, pr, size, weight, text, color, dim: fs && !inF });
+    }
+    cands.sort((a, b) => b.pr - a.pr);
+    const boxes = [];
+    for (const c of cands) {
+      const { n } = c;
+      ctx.font = `${c.weight} ${c.size / k}px "Pretendard Variable", Pretendard, system-ui, sans-serif`;
+      const wpx = ctx.measureText(c.text).width * k, hpx = c.size * 1.25;
+      const sx = t.applyX(n.x), sy = t.applyY(n.y + R(n) + 4 / k);
+      const box = [sx - wpx / 2 - 3, sy - 1, sx + wpx / 2 + 3, sy + hpx];
+      if (box[2] < 0 || box[0] > W || box[3] < 0 || box[1] > H) continue;
+      if (c.pr < 5000 && boxes.some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) continue;
+      boxes.push(box);
+      ctx.globalAlpha = c.dim ? 0.3 : 1;
       const y = n.y + R(n) + 4 / k;
-      ctx.strokeStyle = C.halo; ctx.lineWidth = 3.5 / k; ctx.strokeText(text, n.x, y);
-      ctx.fillStyle = color; ctx.fillText(text, n.x, y);
+      ctx.strokeStyle = C.halo; ctx.lineWidth = 3.5 / k; ctx.strokeText(c.text, n.x, y);
+      ctx.fillStyle = c.color; ctx.fillText(c.text, n.x, y);
     }
     ctx.restore();
     ctx.globalAlpha = 1;
