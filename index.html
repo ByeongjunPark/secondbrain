@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>논문 세컨브레인</title>
+  <meta name="description" content="매일 아침 읽은 에듀테크·학습과학 논문 요약 모음">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <h1 id="site-title">논문 세컨브레인</h1>
+      <p class="sub">피드백 리터러시 · 페이딩 설계 · 학습자 주체성·SRL 관점으로 읽은 논문들</p>
+      <div class="stats" id="stats" aria-live="polite"></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="controls" aria-label="검색과 필터">
+      <input id="q" type="search" placeholder="제목, 저자, 내용으로 검색" autocomplete="off" aria-label="검색">
+      <div class="chips" id="axis-chips" role="group" aria-label="축 필터"></div>
+      <div class="selects">
+        <label>저널
+          <select id="journal"><option value="">전체</option></select>
+        </label>
+        <label>연도
+          <select id="year"><option value="">전체</option></select>
+        </label>
+        <label>범위
+          <select id="scope"><option value="">전체</option></select>
+        </label>
+        <label>정렬
+          <select id="sort">
+            <option value="date-desc">최근에 읽은 순</option>
+            <option value="date-asc">먼저 읽은 순</option>
+            <option value="year-desc">출판 연도 최신순</option>
+            <option value="title">제목순</option>
+          </select>
+        </label>
+        <button id="reset" type="button" class="ghost">초기화</button>
+      </div>
+    </section>
+
+    <p id="status" class="status" role="status">불러오는 중…</p>
+    <section id="list" class="list" aria-label="논문 목록"></section>
+  </main>
+
+  <dialog id="detail" aria-labelledby="d-title">
+    <article>
+      <button class="close" type="button" aria-label="닫기" data-close>&times;</button>
+      <div id="d-body"></div>
+    </article>
+  </dialog>
+
+  <footer class="wrap foot">
+    <span id="updated"></span>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
