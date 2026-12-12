@@ -454,3 +454,5 @@ dialog article { padding: 28px 30px 34px; position: relative; }
 .kind.k-flip { color: #ff8a80; border-color: rgba(255,138,128,.45); }
 .kind.k-new { color: #b39dff; border-color: rgba(179,157,255,.45); }
 .kind-sum { display: flex; flex-wrap: wrap; gap: 6px; margin: -14px 0 26px; }
+/* 편지함의 .kind 배지와 이름이 겹쳐 연결망 패널 머리말에 테두리가 생기지 않게 */
+.g-panel .kind { border: 0; padding: 0; border-radius: 0; }
