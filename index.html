@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=19">
+  <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
   <header class="top">
@@ -29,6 +29,7 @@
         <button type="button" role="tab" id="tab-graph" aria-controls="view-graph" aria-selected="true" data-view="graph">체텔의 연결망</button>
         <button type="button" role="tab" id="tab-list" aria-controls="view-list" aria-selected="false" data-view="list">체텔이 읽은 것</button>
         <button type="button" role="tab" id="tab-letters" aria-controls="view-letters" aria-selected="false" data-view="letters">체텔과의 서신<span class="tab-dot" id="letters-dot" hidden></span></button>
+        <button type="button" role="tab" id="tab-notes" aria-controls="view-notes" aria-selected="false" data-view="notes">체텔의 공부노트</button>
       </nav>
     </div>
   </header>
@@ -117,6 +118,22 @@
         </div>
       </div>
     </section>
+    <section id="view-notes" class="view wrap wide" role="tabpanel" aria-labelledby="tab-notes" hidden>
+      <div class="lt-shell">
+        <aside class="lt-side">
+          <p class="eyebrow">Method notes</p>
+          <h2 class="lt-h serif">체텔의 연구방법 공부노트</h2>
+          <p class="lt-intro">체텔이 읽은 논문에 나온 연구 설계, 통계, 측정 방법을 처음 보는 사람도 따라올 수 있게 풀어 쓴 노트예요. 논문 요약에서 밑줄 친 용어를 누르면 이리로 와요. 새 논문에 아직 노트가 없는 방법이 나올 때만 노트가 늘어나요.</p>
+          <label class="nt-search"><span class="sr">노트 찾기</span><input type="search" id="nt-q" placeholder="예: 마르코프, 부트스트랩, 효과크기" autocomplete="off"></label>
+          <p class="nt-count muted" id="nt-count"></p>
+          <nav class="nt-index" id="nt-index" aria-label="노트 목록"></nav>
+        </aside>
+        <div class="lt-main">
+          <p class="status" id="nt-status" role="status">불러오는 중…</p>
+          <div id="nt-main"></div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <dialog id="detail" aria-labelledby="d-title">
@@ -129,9 +146,10 @@
   <footer class="wrap foot"><span id="updated"></span></footer>
 
   <script src="vendor/d3.min.js"></script>
-  <script src="config.js?v=19"></script>
-  <script src="app.js?v=19"></script>
-  <script src="graph.js?v=19"></script>
-  <script src="letters.js?v=19"></script>
+  <script src="config.js?v=20"></script>
+  <script src="app.js?v=20"></script>
+  <script src="graph.js?v=20"></script>
+  <script src="letters.js?v=20"></script>
+  <script src="notes.js?v=20"></script>
 </body>
 </html>

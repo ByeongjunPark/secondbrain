@@ -536,3 +536,63 @@ dialog article { padding: 28px 30px 34px; position: relative; }
   .dbars li { grid-template-columns: 70px 1fr 20px 34px; }
   .mstat b { font-size: 20px; }
 }
+
+/* ---------- 체텔의 연구방법 공부노트 ---------- */
+a.term { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--classic); text-underline-offset: 4px; text-decoration-thickness: 1.5px; cursor: help; }
+a.term:hover, a.term:focus-visible { color: var(--classic); text-decoration-style: solid; }
+.nt-search { display: block; }
+.nt-search input { width: 100%; font: inherit; font-size: 14px; color: var(--text); background: var(--surface); border: 1px solid var(--border-2); border-radius: 10px; padding: 9px 12px; }
+.nt-search input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nt-count { font-size: 12.5px; margin: 8px 0 0; font-family: var(--mono); }
+.nt-index { margin-top: 10px; max-height: 58vh; overflow: auto; border-top: 1px solid var(--border); }
+.nt-ixg { padding: 10px 0 4px; }
+.nt-ixh { margin: 0 0 4px; font-size: 11.5px; letter-spacing: .06em; color: var(--classic); font-weight: 600; }
+.nt-index ol { list-style: none; margin: 0; padding: 0; }
+.nt-index a { display: block; padding: 5px 8px; border-radius: 8px; font-size: 14px; color: var(--text); text-decoration: none; line-height: 1.45; }
+.nt-index a:hover { background: var(--surface-2); }
+.nt-index a[aria-current="true"] { background: var(--surface-2); color: var(--classic); font-weight: 600; }
+.nt-none { font-size: 14px; padding: 10px 4px; }
+.nt-group { margin: 0 0 30px; }
+.nt-group h3 { font-size: 13px; color: var(--classic); letter-spacing: .04em; margin: 0 0 10px; }
+.nt-group h3 span { font-family: var(--mono); color: var(--faint); font-weight: 500; margin-left: 4px; }
+.nt-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.nt-card { display: grid; gap: 4px; padding: 13px 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); text-decoration: none; color: var(--text); }
+.nt-card:hover { border-color: var(--classic); }
+.nt-card b { font-family: var(--serif); font-size: 15.5px; }
+.nt-card span { font-size: 13px; color: var(--muted); line-height: 1.55; }
+.note { max-width: 720px; }
+.nt-title { margin: 2px 0 0; font-size: 27px; line-height: 1.3; letter-spacing: -0.01em; }
+.nt-en { margin: 4px 0 0; font-family: var(--mono); font-size: 12.5px; color: var(--faint); }
+.nt-one { margin: 16px 0 0; font-family: var(--serif); font-size: 18px; line-height: 1.65; padding: 12px 16px; border-left: 3px solid var(--classic); background: var(--classic-bg); border-radius: 0 10px 10px 0; }
+.nt-body p, .nt-sec p { font-size: 15.5px; line-height: 1.8; margin: 14px 0 0; }
+.nt-sec { margin-top: 30px; }
+.nt-sec h3 { font-size: 13px; color: var(--accent); letter-spacing: .04em; margin: 0; }
+.nt-sec > p:first-of-type { margin-top: 8px; }
+.nt-tablewrap { overflow-x: auto; margin-top: 10px; }
+.nt-table { border-collapse: collapse; font-size: 14px; min-width: 60%; }
+.nt-table th, .nt-table td { border: 1px solid var(--border-2); padding: 7px 11px; text-align: left; vertical-align: top; }
+.nt-table th { background: var(--surface-2); font-weight: 600; color: var(--muted); font-size: 13px; }
+.nt-table td { font-variant-numeric: tabular-nums; }
+.nt-data p { font-size: 14.5px; color: var(--muted); }
+.nt-papers { margin: 10px 0 0; padding-left: 18px; }
+.nt-papers li { font-size: 15px; line-height: 1.75; margin: 6px 0; }
+.nt-caution { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.nt-rel { display: grid; gap: 8px; margin-top: 10px; }
+.nt-relbtn { display: grid; gap: 2px; text-align: left; font: inherit; font-size: 14px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; cursor: pointer; line-height: 1.45; }
+.nt-relbtn span { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.nt-relbtn:hover { border-color: var(--accent); }
+.nt-appears { font-size: 14px !important; }
+.nt-next { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.nt-next .chip { text-decoration: none; }
+.nt-verify p { font-size: 13px !important; color: var(--faint); }
+.nt-back { margin-top: 30px; font-size: 14px; }
+@media (max-width: 960px) {
+  .nt-index { max-height: 34vh; }
+}
+@media (max-width: 600px) {
+  .nt-cards { grid-template-columns: 1fr; }
+  .nt-title { font-size: 23px; }
+  .nt-one { font-size: 16.5px; }
+  .nt-table { font-size: 13px; }
+  .nt-table th, .nt-table td { padding: 6px 8px; }
+}

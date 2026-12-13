@@ -257,6 +257,7 @@
 
   // ---------- 상세 ----------
   function openDetail(p) {
+    SB.detailPaper = p;
     const cite = `${esc(p.authors || "")}${p.year ? ` (${esc(p.year)})` : ""}${p.journal ? ". <i>" + esc(p.journal) + "</i>" : ""}${p.doi ? `. <a href="${doiUrl(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}`;
     const linked = p.citedFromPapers.length ? `<p class="lineage-links">${p.citedFromPapers.map(x => `<a href="#p${x._i}" data-open="${x._i}">${esc(shortAuthors(x.authors))}${x.year ? ` (${esc(x.year)})` : ""}</a>`).join(" · ")}</p>` : "";
     const lineage = p.lineageNote ? `<section class="sec"><h3>인용 사슬</h3><p>${esc(p.lineageNote)}</p>${linked}</section>` : p.citedFromDois.length ? `<section class="sec"><h3>인용 사슬</h3><p>${p.citedFromDois.map(d => {
@@ -271,7 +272,7 @@
       ${badges(p)}${axisLine(p)}
       ${p.keywordList.length ? `<div class="kwcloud" style="margin-top:10px">${p.keywordList.map(k => `<button type="button" class="kwbtn" data-kw="${esc(normKey(k))}">${esc(k)}</button>`).join("")}</div>` : ""}
       ${SECTIONS.filter(([k]) => p[k]).map(([k, label, cls]) => `
-        <section class="sec${cls ? " " + cls : ""}"><h3>${label}</h3><p>${esc(p[k])}</p></section>`).join("")}
+        <section class="sec${cls ? " " + cls : ""}"><h3>${label}</h3><p>${k !== "scope" && SB.termLinkify ? SB.termLinkify(esc(p[k])) : esc(p[k])}</p></section>`).join("")}
       ${lineage}${desc}
       <div class="d-actions">
         ${p.doi ? `<a class="btn primary" href="${doiUrl(p.doi)}" target="_blank" rel="noopener">원문 보기</a>` : ""}
@@ -294,15 +295,18 @@
     try { await navigator.clipboard.writeText(text); const t = btn.textContent; btn.textContent = "복사했어요"; setTimeout(() => btn.textContent = t, 1400); } catch (_) {}
   }
   SB.openDetail = openDetail;
+  // 공부노트가 늦게 도착하면 열려 있는 논문 요약에 용어 링크를 다시 그려요.
+  SB.refreshDetailTerms = () => { const d = $("#detail"); if (d.open && SB.detailPaper) { const y = d.scrollTop; openDetail(SB.detailPaper); d.scrollTop = y; } };
 
   // ---------- 보기 전환 ----------
-  const VIEWS = ["graph", "list", "letters"];
+  const VIEWS = ["graph", "list", "letters", "notes"];
   function setView(v) {
     if (!VIEWS.includes(v)) v = "graph";
     document.querySelectorAll(".views [data-view]").forEach(b => b.setAttribute("aria-selected", b.dataset.view === v));
     VIEWS.forEach(x => { const el = $("#view-" + x); if (el) el.hidden = x !== v; });
     if (v === "graph" && SB.onShow) SB.onShow();
     if (v === "letters" && SB.onLettersShow) SB.onLettersShow();
+    if (v === "notes" && SB.onNotesShow) SB.onNotesShow();
     try { localStorage.setItem("sb-view", v); } catch (_) {}
   }
   SB.setView = setView;
@@ -354,6 +358,7 @@
   let initial = "graph";
   try { initial = localStorage.getItem("sb-view") || "graph"; } catch (_) {}
   if (/^#(letters|mind|l\d+)$/.test(location.hash)) initial = "letters";
+  if (/^#(notes|n-.+)$/.test(location.hash)) initial = "notes";
   setView(VIEWS.includes(initial) ? initial : "graph");
 
   load().then((papers) => {
