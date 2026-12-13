@@ -231,6 +231,12 @@
     else if (!st.current) renderOverview();
   }
   SB.onNotesShow = () => { if (st.loaded) applyHash(); };
+  // 주소창에 노트 주소를 직접 넣거나 뒤로 가기를 했을 때도 노트를 열어요.
+  window.addEventListener("hashchange", () => {
+    const m = location.hash.match(/^#n-(.+)$/);
+    if (m) openNote(decodeURIComponent(m[1]));
+    else if (location.hash === "#notes") openNote("");
+  });
 
   function start() {
     load().then(notes => {
