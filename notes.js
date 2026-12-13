@@ -200,8 +200,13 @@
     if (dlg && dlg.open) dlg.close();
     SB.setView("notes");
     if (!st.loaded) { st.pending = id; return; }
-    if (id) renderNote(id); else { renderOverview(); history.replaceState(null, "", "#notes"); }
-    const top = $("#view-notes"); if (top) top.scrollIntoView({ block: "start" });
+    if (id) renderNote(id); else renderOverview();
+    const hash = id ? "#n-" + encodeURIComponent(id) : "#notes";
+    // 대화상자의 close 이벤트가 주소를 지운 뒤에 다시 적어요.
+    setTimeout(() => { if (location.hash !== hash) history.replaceState(null, "", hash); }, 0);
+    const narrow = window.matchMedia("(max-width: 960px)").matches;
+    const target = id && narrow ? $("#nt-main") : $("#view-notes");
+    if (target) target.scrollIntoView({ block: "start" });
   }
   SB.openNote = openNote;
 
