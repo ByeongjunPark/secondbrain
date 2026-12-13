@@ -12,7 +12,7 @@
     "추가 날짜": "date", "노트 ID": "id", "이름": "name", "영어 이름": "en", "같은 말": "aliases",
     "한 줄 뜻": "one", "노트 본문": "body", "교육 연구 예시": "ex", "작은 데이터 예시": "data",
     "이 논문들에서는": "papers", "읽을 때 주의할 점": "caution", "관련 논문 DOI": "dois",
-    "확인 범위": "verify", "이어지는 노트": "next", "갈래": "group"
+    "확인 범위": "verify", "이어지는 노트": "next", "갈래": "group", "계산 방법": "calc", "언제 쓰나": "when"
   };
   const GROUPS = ["연구 설계", "통계 검정", "효과크기·신뢰도", "측정", "모형", "학습분석·과정 분석", "메타분석·문헌고찰"];
   const st = { notes: [], byId: new Map(), re: null, aliasTo: new Map(), loaded: false, current: "", q: "" };
@@ -119,6 +119,44 @@
     flush();
     return html;
   }
+  function calcBlock(text, selfId) {
+    const lines = String(text || "").split(/\n/);
+    let html = "", rows = [], steps = [];
+    const flushT = () => {
+      if (!rows.length) return;
+      const cells = rows.map(l => l.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|").map(c => c.trim()));
+      const [h, ...b] = cells;
+      html += `<div class="nt-tablewrap"><table class="nt-table"><thead><tr>${h.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${b.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      rows = [];
+    };
+    const flushS = () => {
+      if (!steps.length) return;
+      html += `<ol class="nt-steps">${steps.map(s => `<li>${termLinkify(esc(s), { skip: selfId })}</li>`).join("")}</ol>`;
+      steps = [];
+    };
+    lines.forEach(raw => {
+      const l = raw.trim();
+      if (/^\|/.test(l)) { flushS(); rows.push(l); return; }
+      flushT();
+      const m = l.match(/^(\d+)\)\s*(.*)$/);
+      if (m) { steps.push(m[2]); return; }
+      flushS();
+      if (!l) return;
+      const f = l.match(/^식(\([^)]*\))?:\s*(.*)$/);
+      if (f) html += `<p class="nt-formula">${f[1] ? `<span>${esc(f[1].slice(1, -1))}</span>` : ""}${esc(f[2])}</p>`;
+      else if (/^읽는 법:/.test(l)) html += `<p class="nt-read"><strong>읽는 법</strong> ${termLinkify(esc(l.replace(/^읽는 법:\s*/, "")), { skip: selfId })}</p>`;
+      else html += `<p>${termLinkify(esc(l), { skip: selfId })}</p>`;
+    });
+    flushT(); flushS();
+    return html;
+  }
+  function whenBlock(text, selfId) {
+    const items = String(text || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
+    return `<dl class="nt-when">${items.map(s => {
+      const m = s.match(/^([^:]{2,16}):\s*(.*)$/);
+      return m ? `<div><dt>${esc(m[1])}</dt><dd>${termLinkify(esc(m[2]), { skip: selfId })}</dd></div>` : `<div><dd>${termLinkify(esc(s), { skip: selfId })}</dd></div>`;
+    }).join("")}</dl>`;
+  }
   function paperLines(text, selfId) {
     const items = String(text || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
     return `<ul class="nt-papers">${items.map(s => `<li>${termLinkify(citeLinkify(esc(s)), { skip: selfId })}</li>`).join("")}</ul>`;
@@ -157,6 +195,8 @@
         <div class="nt-body">${paras(n.body, n.id)}</div>
         ${n.ex ? `<section class="nt-sec"><h3>교육 연구에서 예를 들면</h3>${paras(n.ex, n.id)}</section>` : ""}
         ${n.data ? `<section class="nt-sec nt-data"><h3>작은 데이터로 보면</h3>${dataBlock(n.data)}</section>` : ""}
+        ${n.calc ? `<section class="nt-sec nt-calc"><h3>어떻게 계산하나요</h3>${calcBlock(n.calc, n.id)}</section>` : ""}
+        ${n.when ? `<section class="nt-sec"><h3>언제 쓰나요</h3>${whenBlock(n.when, n.id)}</section>` : ""}
         ${n.papers ? `<section class="nt-sec"><h3>체텔이 읽은 논문에서는</h3>${paperLines(n.papers, n.id)}</section>` : ""}
         ${n.caution ? `<section class="nt-sec nt-caution"><h3>읽을 때 주의할 점</h3>${paras(n.caution, n.id)}</section>` : ""}
         ${related(n)}
