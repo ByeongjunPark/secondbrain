@@ -12,7 +12,8 @@
     "추가 날짜": "date", "학자 ID": "id", "이름": "name", "논문 속 표기": "aliases", "구분": "group",
     "현재 소속·직위": "aff", "확인 출처": "src", "확인 날짜": "checked", "주된 연구 갈래": "branches",
     "연구 관심": "interests", "대표 업적·기여": "contrib", "설명": "desc", "이 시트의 논문 DOI": "dois", "확인 범위": "verify",
-    "패러다임": "paradigm", "본류 원전": "canon"
+    "패러다임": "paradigm", "본류 원전": "canon",
+    "주요 이력": "career", "대표 논문": "papers", "보강 출처·빈칸": "bioSrc"
   };
   const GROUPS = ["대표 학자", "국내 교육공학자", "주요 학자", "교수급 학자"];
   const PARADIGMS = ["행동주의", "인지주의", "구성주의", "사회문화", "연결주의"];
@@ -90,6 +91,30 @@
     if (!ps.length) return "";
     return `<section class="nt-sec"><h3>이 시트에 나오는 논문 ${ps.length}편</h3><div class="nt-rel">${ps.map(p => `<button type="button" class="nt-relbtn" data-open="${p._i}"><span>${esc(SB.shortAuthors(p.authors))}${p.year ? ` (${esc(p.year)})` : ""}${p.isMain ? " · 본류" : ""}</span>${esc(p.title)}</button>`).join("")}</div></section>`;
   }
+  function careerBlock(s) {
+    const lines = String(s.career || "").split(/\n+/).map(l => l.trim()).filter(Boolean);
+    if (!lines.length) return "";
+    return `<section class="nt-sec"><h3>주요 이력</h3><ul class="sc-career">${lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul></section>`;
+  }
+  function bioSrcBlock(s) {
+    const t = String(s.bioSrc || "").trim();
+    if (!t) return "";
+    const body = t.split(/\n/).map(l => {
+      const u = l.trim();
+      return /^https:\/\/\S+$/.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.length > 90 ? u.slice(0, 90) + "…" : u)}</a>` : esc(l);
+    }).join("<br>");
+    return `<details class="nt-sec sc-biosrc"><summary>이력·대표 논문을 확인한 곳</summary><p>${body}</p></details>`;
+  }
+  function refList(text, title, cls) {
+    const lines = String(text || "").split(/\n+/).map(l => l.trim()).filter(Boolean);
+    if (!lines.length) return "";
+    return `<section class="nt-sec"><h3>${title}</h3><ul class="${cls}">${lines.map(l => {
+      const i = l.lastIndexOf(" | ");
+      const cite = i < 0 ? l : l.slice(0, i).trim(), ref = i < 0 ? "" : l.slice(i + 3).trim();
+      const doi = /^10\.\S+$/.test(ref) ? ref : "";
+      return `<li>${esc(cite)}${doi ? ` <a href="https://doi.org/${encodeURI(doi)}" target="_blank" rel="noopener">doi:${esc(doi)}</a>` : (ref ? ` <span class="muted">${esc(ref)}</span>` : "")}</li>`;
+    }).join("")}</ul></section>`;
+  }
   function canonBlock(s) {
     const lines = String(s.canon || "").split(/\n+/).map(l => l.trim()).filter(Boolean);
     if (!lines.length) return "";
@@ -124,10 +149,13 @@
         ${branches.length ? `<section class="nt-sec"><h3>주된 연구 갈래</h3><div class="badges sc-badges">${branches.map(SB.branchBadge).join("")}</div></section>` : ""}
         ${s.interests ? `<section class="nt-sec"><h3>연구 관심</h3><p>${esc(s.interests)}</p></section>` : ""}
         ${s.desc ? `<section class="nt-sec"><h3>어떤 학자인가요</h3>${paras(s.desc)}</section>` : ""}
+        ${careerBlock(s)}
         ${s.contrib ? `<section class="nt-sec"><h3>대표 업적과 기여</h3>${paras(s.contrib)}</section>` : ""}
+        ${refList(s.papers, "대표 논문", "sc-canon sc-papers")}
         ${canonBlock(s)}
         ${papersBlock(s)}
         ${s.verify ? `<section class="nt-sec nt-verify"><h3>확인 범위</h3><p>${esc(s.verify)}</p></section>` : ""}
+        ${bioSrcBlock(s)}
         <p class="nt-back"><a href="#scholars" data-scholar-home>학자 목록으로</a></p>
       </article>`;
     markIndex();
