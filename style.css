@@ -626,3 +626,5 @@ a.term:hover, a.term:focus-visible { color: var(--classic); text-decoration-styl
 .d-cite a.scholar-link, .d-scholars a { color: var(--text); text-decoration: none; border-bottom: 1px dotted var(--classic); }
 .d-cite a.scholar-link:hover, .d-scholars a:hover { color: var(--classic); border-bottom-style: solid; }
 .d-scholars { margin: 6px 0 0; font-size: 13px; color: var(--faint); }
+.scholar .nt-title, .sc-overview-name { font-family: Georgia, "Times New Roman", var(--serif); }
+.nt-card.sc-card b { font-family: Georgia, "Times New Roman", var(--serif); }

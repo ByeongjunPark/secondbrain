@@ -28,7 +28,7 @@
     if (!head.includes("id")) throw new Error("no id column");
     return rows.slice(1).map(r => {
       const n = {};
-      head.forEach((k, j) => { if (k) n[k] = String(r[j] || "").trim(); });
+      head.forEach((k, j) => { if (k) n[k] = String(r[j] || "").normalize("NFC").trim(); });
       return n;
     }).filter(n => n.id && n.name);
   }
@@ -47,7 +47,7 @@
   }
   const doisOf = (s) => String(s.dois || "").split(/[;\s]+/).map(d => d.trim().toLowerCase()).filter(Boolean);
   const aliasesOf = (s) => String(s.aliases || "").split(/;/).map(a => a.trim()).filter(a => a.length >= 3);
-  const lastName = (s) => String(s.name || "").split(/\s+/).pop();
+  const lastName = (s) => String(s.name || "").replace(/\([^)]*\)/g, "").trim().split(/\s+/).pop();
 
   // ---------- 저자 이름 잇기 ----------
   // html: 이스케이프된 저자 줄. 이 논문 DOI가 항목에 들어 있는 학자만 이어요.
@@ -55,7 +55,7 @@
     const key = String(doi || "").trim().toLowerCase();
     const ss = st.byDoi.get(key);
     if (!html || !ss || !ss.length) return { html, missed: [] };
-    let out = String(html);
+    let out = String(html).normalize("NFC");
     const marks = [], missed = [];
     ss.forEach(s => {
       const hit = aliasesOf(s).map(a => esc(a)).sort((a, b) => b.length - a.length).find(a => out.includes(a));
@@ -124,7 +124,7 @@
     $("#sc-main").innerHTML = `<div class="nt-overview">${groupsOf(st.list).map(([g, ss]) => `
       <section class="nt-group"><h3>${esc(g)} <span>${ss.length}</span></h3>
         ${GROUP_NOTE[g] ? `<p class="sc-gnote">${esc(GROUP_NOTE[g])}</p>` : ""}
-        <div class="nt-cards">${ss.map(s => `<a class="nt-card" href="#s-${encodeURIComponent(s.id)}" data-scholar="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(s.aff || "소속 확인 못 함")}</span></a>`).join("")}</div>
+        <div class="nt-cards">${ss.map(s => `<a class="nt-card sc-card" href="#s-${encodeURIComponent(s.id)}" data-scholar="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(s.aff || "소속 확인 못 함")}</span></a>`).join("")}</div>
       </section>`).join("")}</div>`;
     markIndex();
   }
