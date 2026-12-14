@@ -69,6 +69,7 @@
       p.kwKeys = uniq(p.concepts.filter(c => c.kind === "개념").map(c => c.gkey));
       p.allGroupKeys = uniq(p.concepts.map(c => c.gkey));
       p.isMain = /본류|고전|classic|foundational/i.test(p.era || "");
+      p.isDomestic = /국내/.test(p.era || "") || /[가-힣]/.test(p.journal || "");
       p.eraLabel = p.isMain ? "본류" : (p.era ? p.era : "최신");
       p.citedFromDois = uniq((String(p.citedFrom || "").match(/10\.\d{4,9}\/[^\s,;)\]]+/g) || []).map(normDoi));
       p.lineageNote = /[가-힣A-Za-z]{2,}/.test(String(p.citedFrom || "").replace(/(https?:\/\/(dx\.)?doi\.org\/)?10\.\d{4,9}\/[^\s,;)\]]+/g, "")) ? p.citedFrom : "";

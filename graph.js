@@ -14,7 +14,7 @@
 
   let W = 0, H = 0, dpr = 1, t = d3.zoomIdentity;
   let nodes = [], links = [], byId = new Map(), adj = new Map(), sim = null;
-  let mode = "all", era = "", hover = null, selected = null, userMoved = false, papersAll = [];
+  let mode = "all", era = "", region = "", hover = null, selected = null, userMoved = false, papersAll = [];
   const prevPos = new Map();
 
   const colorOf = (k) => C[k] || C.kw;
@@ -23,7 +23,7 @@
   // ---------- 그래프 만들기 ----------
   function build() {
     nodes.forEach(n => prevPos.set(n.id, { x: n.x, y: n.y }));
-    const papers = papersAll.filter(p => !era || (era === "본류" ? p.isMain : !p.isMain));
+    const papers = papersAll.filter(p => (!era || (era === "본류" ? p.isMain : !p.isMain)) && (!region || (region === "국내" ? p.isDomestic : !p.isDomestic)));
     nodes = []; links = []; byId = new Map(); adj = new Map();
     const add = (n) => { const p = prevPos.get(n.id); if (p) { n.x = p.x; n.y = p.y; } nodes.push(n); byId.set(n.id, n); adj.set(n.id, new Set()); return n; };
     const link = (a, b, type, w = 1) => {
@@ -500,7 +500,7 @@
     if (!byId.has(id)) {
       if ((id.startsWith("k:") || id.startsWith("b:")) && mode === "cite") setMode("all");
       else if (id.startsWith("p:") && mode === "kw") setMode("all");
-      if (!byId.has(id) && era) setEra("");
+      if (!byId.has(id) && (era || region)) { if (era) setEra(""); if (region) setRegion(""); }
     }
     const n = byId.get(id); if (!n) return;
     select(n);
@@ -550,13 +550,19 @@
   }
   document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
   document.querySelectorAll("[data-era]").forEach(b => b.addEventListener("click", () => setEra(b.dataset.era)));
+  function setRegion(v) {
+    region = v; userMoved = false;
+    document.querySelectorAll("[data-region]").forEach(b => b.setAttribute("aria-pressed", b.dataset.region === v));
+    build();
+  }
+  document.querySelectorAll("[data-region]").forEach(b => b.addEventListener("click", () => setRegion(b.dataset.region)));
   $("#z-in").onclick = () => d3.select(canvas).transition().duration(250).call(zoom.scaleBy, 1.4);
   $("#z-out").onclick = () => d3.select(canvas).transition().duration(250).call(zoom.scaleBy, 1 / 1.4);
   $("#z-fit").onclick = () => { userMoved = false; fit(true); };
 
   function renderEmpty(papers) {
     if (!papersAll.length) { empty.hidden = false; empty.textContent = SB.loadError || "아직 쌓인 논문이 없어요. 아침 요약이 시트에 기록되면 연결망이 여기서 자라요."; }
-    else if (!papers.length) { empty.hidden = false; empty.textContent = era === "본류" ? "아직 본류 논문이 없어요." : "이 구분에 해당하는 논문이 없어요."; }
+    else if (!papers.length) { empty.hidden = false; empty.textContent = region === "국내" ? "아직 국내 논문이 없어요. 아침 요약이 국내 논문을 쌓으면 여기에 함께 그려져요." : era === "본류" ? "아직 본류 논문이 없어요." : "이 구분에 해당하는 논문이 없어요."; }
     else if (mode === "cite" && !links.some(l => l.type === "cite")) { empty.hidden = false; empty.textContent = "아직 인용 사슬로 이어진 논문이 없어요. 본류 논문이 쌓이면 계보가 그려져요."; empty.style.top = "auto"; empty.style.bottom = "56px"; }
     else { empty.hidden = true; empty.style.top = ""; empty.style.bottom = ""; }
   }
