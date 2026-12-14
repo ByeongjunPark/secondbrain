@@ -220,7 +220,7 @@
       st.loaded = true;
       $("#sc-status").hidden = true;
       const n = (g) => list.filter(s => s.group === g).length;
-      $("#sc-count").textContent = `학자 ${list.length}명 · 주요 ${n("주요 학자")} · 교수급 ${n("교수급 학자")}`;
+      $("#sc-count").textContent = `학자 ${list.length}명 · 대표 ${n("대표 학자")} · 국내 ${n("국내 교육공학자")} · 주요 ${n("주요 학자")} · 교수급 ${n("교수급 학자")}`;
       renderIndex();
       if (st.pending !== undefined) { const id = st.pending; st.pending = undefined; id ? renderEntry(id) : renderOverview(); }
       else applyHash();
