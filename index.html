@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
   <header class="top">
@@ -108,8 +108,16 @@
           <nav class="lt-index" id="lt-index" aria-label="편지 목록"></nav>
           <div class="lt-tools">
             <button type="button" class="btn" id="lt-order">처음부터 읽기</button>
-            <button type="button" class="btn" id="lt-export">연구용 CSV 내려받기</button>
+            <button type="button" class="btn" id="lt-export" aria-controls="lt-export-form">연구용 CSV 내려받기</button>
           </div>
+          <form class="lt-export-form" id="lt-export-form" novalidate hidden>
+            <label for="lt-export-secret">편지 원자료는 비밀 문구를 아는 분만 내려받을 수 있어요.</label>
+            <span class="lt-form-act">
+              <input id="lt-export-secret" type="password" class="lt-secret" placeholder="비밀 문구" autocomplete="current-password">
+              <button type="submit" class="btn primary">확인하고 내려받기</button>
+            </span>
+            <p class="lt-form-msg" id="lt-export-msg" role="status"></p>
+          </form>
         </aside>
         <div class="lt-main">
           <p class="status" id="lt-status" role="status">불러오는 중…</p>
@@ -146,10 +154,10 @@
   <footer class="wrap foot"><span id="updated"></span></footer>
 
   <script src="vendor/d3.min.js"></script>
-  <script src="config.js?v=23"></script>
-  <script src="app.js?v=23"></script>
-  <script src="graph.js?v=23"></script>
-  <script src="letters.js?v=23"></script>
-  <script src="notes.js?v=23"></script>
+  <script src="config.js?v=24"></script>
+  <script src="app.js?v=24"></script>
+  <script src="graph.js?v=24"></script>
+  <script src="letters.js?v=24"></script>
+  <script src="notes.js?v=24"></script>
 </body>
 </html>

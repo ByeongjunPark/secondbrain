@@ -449,7 +449,59 @@
     history.replaceState(null, "", "#mind");
   }
 
-  // 연구용 내보내기: 시트의 열 그대로, 엑셀에서 한글이 깨지지 않게 BOM을 붙여요.
+  // 연구용 내보내기는 비밀 문구를 아는 사람만 해요. 문구는 답장 창구(Apps Script)가 확인해요.
+  // 확인만 하고 시트에는 아무것도 적지 않아요.
+  async function checkSecret(secret) {
+    if (!ENDPOINT) return "no_endpoint";
+    try {
+      const res = await fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ secret, action: "check" }) });
+      const data = await res.json();
+      if (data && data.ok) return "ok";
+      // 예전 배포본은 check를 몰라 번호 확인에서 멈춰요. 그 단계까지 갔다면 문구는 맞은 거예요.
+      if (data && ["no", "empty", "not_found"].includes(data.error)) return "ok";
+      return (data && data.error) || "server";
+    } catch { return "network"; }
+  }
+  const EXPORT_ERR = {
+    secret: "비밀 문구가 맞지 않아요.",
+    locked: "비밀 문구가 여러 번 틀려서 한 시간 동안 확인하지 않아요.",
+    no_secret: "비밀 문구가 아직 설정되지 않았어요.",
+    no_endpoint: "비밀 문구를 확인할 창구가 연결되지 않았어요.",
+    network: "확인하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.",
+    server: "확인하다가 문제가 생겼어요. 잠시 뒤 다시 해 주세요."
+  };
+  function exportMsg(text, cls) { const m = $("#lt-export-msg"); if (m) { m.className = "lt-form-msg" + (cls ? " " + cls : ""); m.textContent = text; } }
+  function showExportForm(show) {
+    const f = $("#lt-export-form"), b = $("#lt-export"); if (!f) return;
+    f.hidden = !show; if (b) b.setAttribute("aria-expanded", String(show));
+    if (show) { const i = $("#lt-export-secret"); if (i) { i.value = ""; i.focus(); } }
+  }
+  async function requestExport() {
+    const saved = store.get(SECRET_KEY);
+    const f = $("#lt-export-form");
+    if (!saved) { showExportForm(f ? f.hidden : true); exportMsg(""); return; }
+    showExportForm(false);
+    const btn = $("#lt-export"); if (btn) btn.disabled = true;
+    const r = await checkSecret(saved);
+    if (btn) btn.disabled = false;
+    if (r === "ok") { exportCsv(); return; }
+    if (r === "secret" || r === "locked") store.set(SECRET_KEY, "");
+    showExportForm(true); exportMsg(EXPORT_ERR[r] || EXPORT_ERR.server, "err");
+  }
+  async function submitExport(form) {
+    const i = form.querySelector("#lt-export-secret"), b = form.querySelector("button[type=submit]");
+    const secret = i ? i.value.trim() : "";
+    if (!secret) { exportMsg("비밀 문구를 입력해 주세요."); i && i.focus(); return; }
+    b.disabled = true; exportMsg("확인하는 중…");
+    const r = await checkSecret(secret);
+    b.disabled = false;
+    if (r !== "ok") { exportMsg(EXPORT_ERR[r] || EXPORT_ERR.server, "err"); if (i) { i.value = ""; i.focus(); } return; }
+    store.set(SECRET_KEY, secret);
+    exportCsv(); showExportForm(false); exportMsg("");
+    renderLetters();
+  }
+
+  // 시트의 열 그대로, 엑셀에서 한글이 깨지지 않게 BOM을 붙여요.
   function exportCsv() {
     const q = (v) => /[",\n\r]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
     const rows = st.raw.length ? st.raw : [HEADERS];
@@ -473,10 +525,11 @@
     const gm = e.target.closest("[data-goto-mind]");
     if (gm) { gotoMind(gm.dataset.gotoMind); return; }
     if (e.target.closest("#lt-order")) { st.newestFirst = !st.newestFirst; renderIndex(); renderLetters(); return; }
-    if (e.target.closest("#lt-export")) exportCsv();
+    if (e.target.closest("#lt-export")) { requestExport(); return; }
     if (e.target.closest("[data-forget-secret]")) { store.set(SECRET_KEY, ""); st.flash = null; renderLetters(); }
   });
   root.addEventListener("submit", (e) => {
+    if (e.target.id === "lt-export-form") { e.preventDefault(); submitExport(e.target); return; }
     const f = e.target.closest("form.lt-form"); if (!f) return;
     e.preventDefault(); sendReply(f);
   });
