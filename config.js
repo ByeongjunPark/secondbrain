@@ -21,6 +21,9 @@ window.SECOND_BRAIN_CONFIG = {
   // 학자 사전 탭(「학자 사전」)의 번호와, 시트를 못 읽을 때 대신 읽을 파일
   SCHOLARS_GID: "50400792",
   SCHOLARS_FALLBACK_CSV: "data/scholars.csv",
+  // 키워드를 뜻이 같은 것끼리 대표 개념으로, 가까운 것끼리 개념 묶음으로 모은 표(「개념 묶음」 탭)
+  CONCEPTS_GID: "1193129023",
+  CONCEPTS_FALLBACK_CSV: "data/concepts.csv",
   TITLE: "체텔의 머릿속",
   AXES: ["피드백 리터러시", "페이딩 설계", "학습자 주체성·SRL"]
 };

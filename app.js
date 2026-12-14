@@ -64,7 +64,10 @@
       p.doi = normDoi(p.doi);
       p.year = (p.year || "").replace(/\.0$/, "");
       p.keywordList = uniq(splitList(p.keywords, /[;,，、|]+/));
-      p.kwKeys = uniq(p.keywordList.map(normKey));
+      p.concepts = p.keywordList.map(resolveConcept);
+      // 연결망은 「개념」 종류의 묶음으로만 이어요. 방법·맥락 묶음은 목록 필터에서만 써요.
+      p.kwKeys = uniq(p.concepts.filter(c => c.kind === "개념").map(c => c.gkey));
+      p.allGroupKeys = uniq(p.concepts.map(c => c.gkey));
       p.isMain = /본류|고전|classic|foundational/i.test(p.era || "");
       p.eraLabel = p.isMain ? "본류" : (p.era ? p.era : "최신");
       p.citedFromDois = uniq((String(p.citedFrom || "").match(/10\.\d{4,9}\/[^\s,;)\]]+/g) || []).map(normDoi));
@@ -74,15 +77,20 @@
         p.results, p.implications, p.schema].filter(Boolean).join(" \n ").toLowerCase();
       return p;
     }).filter(p => p.title);
-    // 키워드 표기: 가장 많이 쓴 표기를 대표로
+    // 개념 묶음: 원래 표기 → 대표 개념 → 묶음. 표에 없는 표기는 그 자체로 하나의 묶음이에요.
     const kw = new Map();
-    papers.forEach(p => p.keywordList.forEach(label => {
-      const k = normKey(label);
-      if (!kw.has(k)) kw.set(k, { key: k, labels: new Map(), papers: [] });
-      const e = kw.get(k); e.labels.set(label, (e.labels.get(label) || 0) + 1);
+    papers.forEach(p => p.concepts.forEach(c => {
+      if (!kw.has(c.gkey)) {
+        const gi = SB.conceptGroups.get(c.gkey) || {};
+        kw.set(c.gkey, { key: c.gkey, label: c.group, desc: gi.desc || "", kind: c.kind, papers: [], reps: new Map() });
+      }
+      const e = kw.get(c.gkey);
       if (!e.papers.includes(p)) e.papers.push(p);
+      if (!e.reps.has(c.repKey)) e.reps.set(c.repKey, { label: c.rep, papers: [], raws: new Set() });
+      const r = e.reps.get(c.repKey);
+      if (!r.papers.includes(p)) r.papers.push(p);
+      r.raws.add(c.raw);
     }));
-    kw.forEach(e => { e.label = [...e.labels.entries()].sort((a, b) => b[1] - a[1])[0][0]; });
     SB.keywords = kw;
     const byDoi = new Map(papers.filter(p => p.doi).map(p => [p.doi.toLowerCase(), p]));
     // 인용 사슬: DOI가 있으면 DOI로, 없으면 본문의 "저자(연도)" 표기로 모은 논문과 잇기
@@ -98,6 +106,42 @@
     });
     SB.byDoi = byDoi;
     return papers;
+  }
+
+  // ---------- 개념 묶음 표 ----------
+  SB.conceptMap = new Map(); SB.conceptGroups = new Map();
+  function resolveConcept(label) {
+    const hit = SB.conceptMap.get(normKey(label));
+    const rep = hit ? hit.rep : label, group = hit ? hit.group : rep, kind = hit ? hit.kind : "개념";
+    return { raw: label, rep, repKey: normKey(rep), group, gkey: normKey(group), kind };
+  }
+  SB.resolveConcept = resolveConcept;
+  async function loadConcepts() {
+    const srcs = [];
+    if (CFG.SHEET_ID && CFG.CONCEPTS_GID) srcs.push(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/gviz/tq?tqx=out:csv&headers=1&gid=${encodeURIComponent(CFG.CONCEPTS_GID)}`);
+    if (CFG.CONCEPTS_FALLBACK_CSV) srcs.push(CFG.CONCEPTS_FALLBACK_CSV);
+    for (const u of srcs) {
+      try {
+        const rows = parseCSV(await fetchText(u));
+        const h = rows[0].map(x => x.trim().normalize("NFC"));
+        const ix = (n) => h.indexOf(n);
+        const [iR, iP, iG, iK, iD] = [ix("원래 표기"), ix("대표 개념"), ix("묶음"), ix("종류"), ix("묶음 설명")];
+        if (iR < 0 || iG < 0) continue;
+        const map = new Map(), groups = new Map();
+        rows.slice(1).forEach(r => {
+          const raw = (r[iR] || "").trim().normalize("NFC"); if (!raw) return;
+          const group = (r[iG] || "").trim().normalize("NFC") || raw;
+          const rep = (iP >= 0 && (r[iP] || "").trim().normalize("NFC")) || raw;
+          const kind = (iK >= 0 && (r[iK] || "").trim()) || "개념";
+          map.set(normKey(raw), { rep, group, kind });
+          const gk = normKey(group);
+          if (!groups.has(gk)) groups.set(gk, { label: group, kind, desc: "" });
+          const d = iD >= 0 ? (r[iD] || "").trim() : "";
+          if (d && !groups.get(gk).desc) groups.get(gk).desc = d;
+        });
+        if (map.size) { SB.conceptMap = map; SB.conceptGroups = groups; return; }
+      } catch (_) { /* 다음 출처로 */ }
+    }
   }
 
   async function fetchText(url) {
@@ -123,8 +167,10 @@
       if (seen.has(id)) return;
       seen.add(id); merged.push(r);
     }));
+    await conceptsReady;
     return toPapers(merged);
   }
+  const conceptsReady = loadConcepts();
 
   // ---------- 도우미 ----------
   const uniq = (arr) => [...new Set(arr.filter(Boolean))];
@@ -206,8 +252,9 @@
     fillSelect("#journal", uniq(ps.map(p => p.journal)).sort((a, b) => a.localeCompare(b)));
     fillSelect("#year", uniq(ps.map(p => p.year)).sort().reverse());
     fillSelect("#era", uniq(ps.map(p => p.eraLabel)).sort());
-    const kws = [...SB.keywords.values()].sort((a, b) => b.papers.length - a.papers.length || a.label.localeCompare(b.label));
-    fillSelect("#kw", kws.map(k => k.key), kws.map(k => `${k.label} (${k.papers.length})`));
+    const kindOrder = { "개념": 0, "방법": 1, "맥락": 2 };
+    const kws = [...SB.keywords.values()].sort((a, b) => (kindOrder[a.kind] ?? 3) - (kindOrder[b.kind] ?? 3) || b.papers.length - a.papers.length || a.label.localeCompare(b.label));
+    fillSelect("#kw", kws.map(k => k.key), kws.map(k => `${k.kind !== "개념" ? k.kind + " · " : ""}${k.label} (${k.papers.length})`));
   }
   function filtered() {
     const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -218,7 +265,7 @@
       (!state.journal || p.journal === state.journal) &&
       (!state.year || p.year === state.year) &&
       (!state.era || p.eraLabel === state.era) &&
-      (!state.kw || p.kwKeys.includes(state.kw)));
+      (!state.kw || p.allGroupKeys.includes(state.kw)));
     const by = {
       "date-desc": (a, b) => (b.date || "").localeCompare(a.date || "") || b._i - a._i,
       "date-asc": (a, b) => (a.date || "").localeCompare(b.date || "") || a._i - b._i,
@@ -232,7 +279,7 @@
     const ps = state.papers, bs = branchStats(ps);
     const tiles = [
       ["읽은 논문", ps.length, "편"], ["생각의 갈래", bs.length, "갈래"],
-      ["붙든 개념", SB.keywords.size, "개"], ["거슬러 간 뿌리", ps.filter(p => p.isMain).length, "편"]
+      ["개념 묶음", [...SB.keywords.values()].filter(k => k.kind === "개념").length, "개"], ["거슬러 간 뿌리", ps.filter(p => p.isMain).length, "편"]
     ];
     $("#stats").innerHTML = tiles.map(([l, n, u]) => `<div class="tile"><span class="tl">${l}</span><b>${n}</b><span class="tu">${u}</span></div>`).join("");
     const total = bs.reduce((a, [, n]) => a + n, 0) || 1;
@@ -272,7 +319,7 @@
       <p class="d-cite">${cite}</p>
       ${al.missed.length ? `<p class="d-scholars">학자 사전: ${al.missed.map(s => `<a href="#s-${encodeURIComponent(s.id)}" data-scholar="${esc(s.id)}">${esc(s.name)}</a>`).join(" · ")}</p>` : ""}
       ${badges(p)}${axisLine(p)}
-      ${p.keywordList.length ? `<div class="kwcloud" style="margin-top:10px">${p.keywordList.map(k => `<button type="button" class="kwbtn" data-kw="${esc(normKey(k))}">${esc(k)}</button>`).join("")}</div>` : ""}
+      ${p.keywordList.length ? `<div class="kwcloud" style="margin-top:10px">${p.concepts.map(c => `<button type="button" class="kwbtn" data-kw="${esc(c.gkey)}" title="${esc(c.kind)} 묶음: ${esc(c.group)}">${esc(c.raw)}</button>`).join("")}</div>` : ""}
       ${SECTIONS.filter(([k]) => p[k]).map(([k, label, cls]) => `
         <section class="sec${cls ? " " + cls : ""}"><h3>${label}</h3><p>${k !== "scope" && SB.termLinkify ? SB.termLinkify(esc(p[k])) : esc(p[k])}</p></section>`).join("")}
       ${lineage}${desc}
@@ -352,7 +399,12 @@
     const o = e.target.closest("[data-open]");
     if (o) { e.preventDefault(); const p = state.papers.find(x => x._i === +o.dataset.open); if (p) openDetail(p); return; }
     const k = e.target.closest("[data-kw]");
-    if (k) { dlg.close(); setView("graph"); SB.focusNode && SB.focusNode("k:" + k.dataset.kw); }
+    if (k) {
+      dlg.close();
+      const e = SB.keywords.get(k.dataset.kw);
+      if (e && e.kind !== "개념") { state.kw = e.key; $("#kw").value = e.key; render(); setView("list"); return; }
+      setView("graph"); SB.focusNode && SB.focusNode("k:" + k.dataset.kw);
+    }
   });
   dlg.addEventListener("close", () => history.replaceState(null, "", location.pathname + location.search));
 

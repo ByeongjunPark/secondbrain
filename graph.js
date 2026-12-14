@@ -318,6 +318,72 @@
     selected = n || null; renderPanel(); redraw();
   }
 
+
+  // ---------- 연결망 읽기: 실제 데이터로 계산 ----------
+  // 논문과 개념 묶음을 점으로, "이 논문이 이 묶음을 붙들었다"를 선으로 보는 두 종류 연결망(이분 연결망)이에요.
+  // 매개 중심성은 Brandes 알고리즘으로 구해요. 점 사이 최단 경로 가운데 그 점을 지나는 몫을 모두 더한 값을
+  // (n-1)(n-2)로 나눠 0~1 사이로 맞춰요(방향 없는 연결망의 표준 정규화).
+  function betweenness(adj) {
+    const ids = [...adj.keys()], CB = new Map(ids.map(i => [i, 0]));
+    for (const s of ids) {
+      const stack = [], P = new Map(), sigma = new Map(), d = new Map();
+      ids.forEach(i => { P.set(i, []); sigma.set(i, 0); d.set(i, -1); });
+      sigma.set(s, 1); d.set(s, 0);
+      const q = [s]; let h = 0;
+      while (h < q.length) {
+        const v = q[h++]; stack.push(v);
+        for (const w of adj.get(v)) {
+          if (d.get(w) < 0) { d.set(w, d.get(v) + 1); q.push(w); }
+          if (d.get(w) === d.get(v) + 1) { sigma.set(w, sigma.get(w) + sigma.get(v)); P.get(w).push(v); }
+        }
+      }
+      const delta = new Map(ids.map(i => [i, 0]));
+      while (stack.length) {
+        const w = stack.pop();
+        for (const v of P.get(w)) delta.set(v, delta.get(v) + sigma.get(v) / sigma.get(w) * (1 + delta.get(w)));
+        if (w !== s) CB.set(w, CB.get(w) + delta.get(w));
+      }
+    }
+    const n = ids.length, scale = n > 2 ? 1 / ((n - 1) * (n - 2)) : 1;
+    CB.forEach((v, k) => CB.set(k, v * scale));
+    return CB;
+  }
+  let A = null;
+  function analyze(ps) {
+    const adj = new Map();
+    const add = (id) => { if (!adj.has(id)) adj.set(id, new Set()); };
+    ps.forEach(p => { add("p:" + p._i); p.kwKeys.forEach(k => { add("k:" + k); adj.get("p:" + p._i).add("k:" + k); adj.get("k:" + k).add("p:" + p._i); }); });
+    const bc = betweenness(adj);
+    const groups = [...SB.keywords.values()].filter(e => e.kind === "개념").map(e => {
+      const br = new Set(); e.papers.forEach(p => p.branchList.forEach(b => br.add(b)));
+      return { key: e.key, label: e.label, n: e.papers.length, branches: [...br], bc: bc.get("k:" + e.key) || 0 };
+    });
+    const byN = [...groups].sort((a, b) => b.n - a.n || b.bc - a.bc || a.label.localeCompare(b.label));
+    const byBC = [...groups].sort((a, b) => b.bc - a.bc || b.n - a.n);
+    const nbr = new Map(ps.map(p => [p, new Set()]));
+    ps.forEach(p => p.kwKeys.forEach(k => (SB.keywords.get(k).papers).forEach(q => { if (q !== p && nbr.has(q)) nbr.get(p).add(q); })));
+    const papers = ps.map(p => ({ p, bc: bc.get("p:" + p._i) || 0, deg: nbr.get(p).size }));
+    const pairs = new Set(); ps.forEach(p => nbr.get(p).forEach(q => pairs.add(p._i < q._i ? p._i + "-" + q._i : q._i + "-" + p._i)));
+    const seen = new Set(); let comps = 0, largest = 0;
+    ps.forEach(p => { if (seen.has(p)) return; comps++; let c = 0; const st = [p]; seen.add(p);
+      while (st.length) { const x = st.pop(); c++; nbr.get(x).forEach(y => { if (!seen.has(y)) { seen.add(y); st.push(y); } }); }
+      largest = Math.max(largest, c); });
+    const bs = SB.branchStats(ps).filter(([, c]) => c >= 3).map(([b]) => b);
+    const gaps = [];
+    for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++)
+      if (!groups.some(g => g.branches.includes(bs[i]) && g.branches.includes(bs[j]))) gaps.push([bs[i], bs[j]]);
+    const raws = new Set(), reps = new Set();
+    ps.forEach(p => p.concepts.forEach(c => { raws.add(normKey(c.raw)); reps.add(c.repKey); }));
+    const other = [...SB.keywords.values()].filter(e => e.kind !== "개념").length;
+    A = { groups, byN, byBC, papers, pairs: pairs.size, comps, largest, gaps, bs, raws: raws.size, reps: reps.size, other,
+      shared: groups.filter(g => g.n >= 2).length, isolated: papers.filter(x => x.deg === 0).length,
+      rankN: new Map(byN.map((g, i) => [g.key, i + 1])), rankBC: new Map(byBC.map((g, i) => [g.key, i + 1])) };
+    SB.networkReading = A;
+    return A;
+  }
+  const normKey = (s) => SB.normKey(s);
+  const fmt = (x) => x.toFixed(2);
+
   // ---------- 옆 패널 ----------
   const esc = (s) => SB.esc(s);
   const paperItem = (p) => `<li><button type="button" data-node="p:${p._i}"><span class="t">${p.isMain ? '<span class="badge classic">본류</span> ' : ""}${esc(p.title)}</span><span class="m">${esc(SB.shortAuthors(p.authors))}${p.year ? " · " + esc(p.year) : ""}${p.journal ? " · " + esc(p.journal) : ""}</span></button></li>`;
@@ -328,6 +394,32 @@
     return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit)
       .map(([k, c]) => kwBtn(k, (SB.keywords.get(k) || {}).label || k, c)).join("");
   }
+
+  function readingHtml(ps) {
+    const a = analyze(ps);
+    const gBtn = (g, extra) => `<button type="button" class="kwbtn" data-node="k:${esc(g.key)}">${esc(g.label)}<small>${extra}</small></button>`;
+    const pBtn = (x, extra) => `<li><button type="button" data-node="p:${x.p._i}"><span class="t">${esc(x.p.title)}</span><span class="m">${esc(SB.shortAuthors(x.p.authors))}${x.p.year ? " · " + esc(x.p.year) : ""} · ${extra}</span></button></li>`;
+    const center = a.byN.slice(0, 5), bridge = a.byBC.filter(g => g.bc > 0).slice(0, 5);
+    const bridgeP = [...a.papers].sort((x, y) => y.bc - x.bc).filter(x => x.bc > 0).slice(0, 3);
+    const thin = [...a.papers].sort((x, y) => x.deg - y.deg || x.bc - y.bc).filter(x => x.deg <= 2).slice(0, 4);
+    const top = a.byBC[0];
+    return `
+      <h3>연결망 읽기</h3>
+      <div class="g-read">
+        <p>원래 키워드 표기 ${a.raws}개를 뜻이 같은 것끼리 모으면 대표 개념 ${a.reps}개, 이것을 가까운 것끼리 다시 모으면 개념 묶음 ${a.groups.length}개예요. 방법과 대상(맥락)을 가리키는 묶음 ${a.other}개는 생각의 연결이 아니라서 선을 긋지 않았어요.</p>
+        <p>지금 논문 ${ps.length}편 가운데 개념 묶음을 하나라도 나누는 논문 쌍은 ${a.pairs}쌍이에요. 서로 이어진 덩어리는 ${a.comps}개${a.comps === 1 ? "로, 모든 논문이 어떤 길로든 이어져 있어요" : `이고 가장 큰 덩어리에 ${a.largest}편이 있어요`}. 다른 논문과 묶음을 하나도 나누지 않는 논문은 ${a.isolated}편이에요.</p>
+      </div>
+      <h4>중심 개념 <span>가장 많은 논문이 붙든 묶음</span></h4>
+      <div class="kwcloud">${center.map(g => gBtn(g, g.n + "편")).join("")}</div>
+      <h4>다리 개념 <span>서로 떨어진 논문들을 잇는 묶음 (매개 중심성)</span></h4>
+      <div class="kwcloud">${bridge.map(g => gBtn(g, "갈래 " + g.branches.length + " · " + fmt(g.bc))).join("")}</div>
+      ${top ? `<p class="hint">「${esc(top.label)}」 묶음이 빠지면 많은 논문 쌍이 가장 가까운 길을 잃어요. 이 묶음이 ${top.branches.length}개 갈래의 논문 ${top.n}편을 잇고 있어서예요. 숫자는 두 점 사이 가장 짧은 길 가운데 그 묶음을 지나는 몫이에요(0~1).</p>` : ""}
+      ${bridgeP.length ? `<h4>다리 논문 <span>다른 갈래의 논문들을 이어 주는 논문</span></h4><ul class="plist">${bridgeP.map(x => pBtn(x, "이어진 논문 " + x.deg + "편 · " + fmt(x.bc))).join("")}</ul>` : ""}
+      ${thin.length ? `<h4>덜 이어진 논문 <span>다른 논문과 나누는 개념이 적은 논문</span></h4><ul class="plist">${thin.map(x => pBtn(x, "이어진 논문 " + x.deg + "편")).join("")}</ul>` : ""}
+      ${a.gaps.length ? `<h4>아직 비어 있는 다리 <span>논문이 3편 이상인 갈래 ${a.bs.length}개 가운데, 함께 붙든 개념 묶음이 하나도 없는 쌍. 다음에 읽을 논문을 고를 때 볼 만한 자리예요</span></h4>
+        <ul class="g-gaps">${a.gaps.slice(0, 5).map(([x, y]) => `<li><span style="--c:${SB.branchColor(x)}">${esc(x)}</span> ↔ <span style="--c:${SB.branchColor(y)}">${esc(y)}</span></li>`).join("")}</ul>` : ""}
+      <p class="hint g-caveat">논문이 ${ps.length}편뿐인 작은 연결망이라 순위는 논문 한두 편에도 크게 바뀌어요. 키워드는 체텔이 붙였고 묶음은 판단이 들어간 것이라, 시트 「개념 묶음」 탭에서 고치면 연결망도 따라 바뀌어요. 생성형 AI 묶음에는 ChatGPT, GPT-4 같은 도구 이름도 모여 있어서 실제보다 커 보일 수 있어요.</p>`;
+  }
   function renderPanel() {
     const ps = papersAll;
     if (!ps.length) { panel.innerHTML = `<p class="kind">Overview</p><p class="hint">${esc(SB.loadError || "아직 쌓인 논문이 없어요. 아침 요약이 시트에 기록되면 연결망이 자라요.")}</p>`; return; }
@@ -337,19 +429,33 @@
       panel.innerHTML = `
         <p class="kind">Overview</p>
         <h2 class="serif">체텔의 연결망</h2>
-        <p class="hint">큰 빛나는 점은 생각의 갈래, 채운 점은 논문, 빈 고리는 체텔이 붙든 개념이에요. 점을 누르면 이어진 내용이 여기에 나와요. 끌어서 옮기고, 두 손가락이나 휠로 확대해요.</p>
+        <p class="hint">큰 빛나는 점은 생각의 갈래, 채운 점은 논문, 빈 고리는 개념 묶음이에요. 논문이 어떤 개념을 붙들면 그 묶음과 선으로 이어지고, 두 논문이 같은 묶음에 닿으면 두 논문의 생각이 이어진 거예요. 점을 누르면 이어진 내용이 여기에 나와요.</p>
         <h3>생각의 갈래</h3><div class="kwcloud">${SB.branchStats(ps).map(([b, c]) => `<button type="button" class="kwbtn br" style="--c:${SB.branchColor(b)}" data-node="b:${esc(b)}"><i></i>${esc(b)}<small>${c}</small></button>`).join("")}</div>
-        <h3>자주 붙든 개념</h3><div class="kwcloud">${topKeywords(ps, 24)}</div>
+        ${readingHtml(ps)}
         <h3>최근에 읽은 논문</h3><ul class="plist">${recent.map(paperItem).join("")}</ul>`;
       return;
     }
     if (n.type === "kw") {
-      const e = SB.keywords.get(n.key) || { papers: n.papers, label: n.label };
+      const e = SB.keywords.get(n.key) || { papers: n.papers, label: n.label, reps: new Map(), desc: "" };
+      const a = A || analyze(ps), g = a.groups.find(x => x.key === n.key);
+      const reps = [...e.reps.values()].sort((x, y) => y.papers.length - x.papers.length || x.label.localeCompare(y.label));
+      const repLi = reps.map(r => {
+        const others = [...r.raws].filter(x => normKey(x) !== normKey(r.label));
+        return `<li><b>${esc(r.label)}</b> <small>${r.papers.length}편</small>${others.length ? `<span class="m">원래 표기: ${others.map(esc).join(", ")}</span>` : ""}</li>`;
+      }).join("");
       panel.innerHTML = `
-        <p class="kind">Concept · ${e.papers.length}편</p>
+        <p class="kind">Concept cluster · ${e.papers.length}편</p>
         <h2>${esc(e.label)}</h2>
-        <h3>이 개념이 나온 논문</h3><ul class="plist">${e.papers.map(paperItem).join("")}</ul>
-        <h3>함께 붙든 개념</h3><div class="kwcloud">${topKeywords(e.papers, 14, n.key) || '<span class="hint">아직 없어요</span>'}</div>
+        ${e.desc ? `<p class="hint" style="color:var(--text)">${esc(e.desc)}</p>` : ""}
+        ${g ? `<div class="g-place">
+          <span><b>${g.n}</b>편이 붙듦<small>중심 ${a.rankN.get(g.key)}위 / ${a.groups.length}</small></span>
+          <span><b>${fmt(g.bc)}</b>다리 지수<small>매개 중심성 ${a.rankBC.get(g.key)}위</small></span>
+          <span><b>${g.branches.length}</b>갈래를 이음</span>
+        </div>
+        <div class="badges" style="margin-top:8px">${g.branches.map(SB.branchBadge).join("")}</div>` : ""}
+        <h3>묶인 대표 개념</h3><ul class="g-reps">${repLi}</ul>
+        <h3>이 묶음에 닿은 논문</h3><ul class="plist">${e.papers.map(paperItem).join("")}</ul>
+        <h3>함께 붙든 묶음</h3><div class="kwcloud">${topKeywords(e.papers, 14, n.key) || '<span class="hint">아직 없어요</span>'}</div>
         <div class="panel-actions"><button type="button" class="btn" data-list-kw="${esc(n.key)}">목록에서 모아 보기</button></div>`;
       return;
     }
@@ -372,7 +478,8 @@
       <p class="hint">${esc(p.authors || "")}${p.year ? ` (${esc(p.year)})` : ""}${p.journal ? ". " + esc(p.journal) : ""}</p>
       <div class="badges" style="margin-top:10px">${p.isMain ? '<span class="badge classic">본류</span>' : ""}${p.branchList.map(SB.branchBadge).join("")}</div>
       ${p.aim ? `<h3>연구 목적</h3><p class="hint" style="color:var(--text)">${esc(p.aim)}</p>` : ""}
-      ${p.keywordList.length ? `<h3>개념</h3><div class="kwcloud">${p.keywordList.map(l => kwBtn(SB.normKey(l), l)).join("")}</div>` : ""}
+      ${p.concepts.some(c => c.kind === "개념") ? `<h3>개념</h3><div class="kwcloud">${p.concepts.filter(c => c.kind === "개념").map(c => `<button type="button" class="kwbtn" data-node="k:${esc(c.gkey)}" title="묶음: ${esc(c.group)}">${esc(c.raw)}<small>${esc(c.group)}</small></button>`).join("")}</div>` : ""}
+      ${p.concepts.some(c => c.kind !== "개념") ? `<p class="hint" style="margin-top:8px">방법·대상: ${p.concepts.filter(c => c.kind !== "개념").map(c => esc(c.raw)).join(", ")}</p>` : ""}
       ${p.schema ? `<h3>선생님의 세 축으로 넓히기</h3><p class="hint" style="color:var(--text)">${esc(p.schema)}</p>` : ""}
       ${from}${down}
       <div class="panel-actions">
@@ -405,14 +512,14 @@
   function renderLegend(papers) {
     const bs = SB.branchStats(papers);
     document.getElementById("g-legend").innerHTML =
-      `<span><i class="lg lg-hub"></i>생각의 갈래</span><span><i class="lg lg-paper"></i>논문</span><span><i class="lg lg-kw"></i>개념</span><span><i class="lg lg-classic"></i>본류</span><span><i class="lg lg-cite"></i>인용 사슬</span>`;
+      `<span><i class="lg lg-hub"></i>생각의 갈래</span><span><i class="lg lg-paper"></i>논문</span><span><i class="lg lg-kw"></i>개념 묶음</span><span><i class="lg lg-classic"></i>본류</span><span><i class="lg lg-cite"></i>인용 사슬</span>`;
   }
 
   // ---------- 찾기·모드 ----------
   function fillSuggest() {
     const opts = [];
     SB.branchStats(papersAll).forEach(([b]) => opts.push(b));
-    SB.keywords.forEach(e => opts.push(e.label));
+    SB.keywords.forEach(e => { if (e.kind !== "개념") return; opts.push(e.label); e.reps.forEach(r => { opts.push(r.label); r.raws.forEach(x => opts.push(x)); }); });
     papersAll.forEach(p => opts.push(p.title));
     $("#g-suggest").innerHTML = [...new Set(opts)].map(o => `<option value="${esc(o)}"></option>`).join("");
   }
@@ -420,9 +527,9 @@
     q = q.trim().toLowerCase(); if (!q) return;
     const br = SB.branchStats(papersAll).find(([b]) => b.toLowerCase() === q);
     if (br) return focusNode("b:" + br[0]);
-    let kw = null;
-    SB.keywords.forEach(e => { if (!kw && e.label.toLowerCase() === q) kw = e; });
-    if (!kw) SB.keywords.forEach(e => { if (!kw && e.label.toLowerCase().includes(q)) kw = e; });
+    const cg = [...SB.keywords.values()].filter(e => e.kind === "개념");
+    const names = (e) => [e.label, ...[...e.reps.values()].flatMap(r => [r.label, ...r.raws])].map(x => x.toLowerCase());
+    const kw = cg.find(e => names(e).includes(q)) || cg.find(e => names(e).some(x => x.includes(q))) || null;
     const paper = papersAll.find(p => p.title.toLowerCase() === q) || (!kw && papersAll.find(p => p._hay.includes(q)));
     if (paper && (!kw || paper.title.toLowerCase() === q)) focusNode("p:" + paper._i);
     else if (kw) focusNode("k:" + kw.key);

@@ -1,0 +1,201 @@
+원래 표기,대표 개념,묶음,종류,묶은 이유,묶음 설명,추가 날짜
+generative AI,generative AI,생성형 AI,개념,,"생성형 AI와 대형 언어 모델, 그리고 연구에 쓰인 구체적 도구(ChatGPT, GPT-4 등). 도구를 어떻게 설계하고 지시하는지도 여기에 둬요.",2026-12-14
+large language models,generative AI,생성형 AI,개념,교육 연구에서 생성형 AI와 같은 대상(대형 언어 모델)을 가리켜요.,,2026-12-14
+ChatGPT,generative AI,생성형 AI,개념,연구에 쓴 도구 이름이에요. 개념으로는 생성형 AI와 같은 자리라 묶었어요.,,2026-12-14
+GPT-4,generative AI,생성형 AI,개념,연구에 쓴 모델 이름이에요. 개념으로는 생성형 AI와 같은 자리라 묶었어요.,,2026-12-14
+GPT-4o,generative AI,생성형 AI,개념,연구에 쓴 모델 이름이에요. 개념으로는 생성형 AI와 같은 자리라 묶었어요.,,2026-12-14
+intelligent technologies,intelligent technologies,생성형 AI,개념,,,2026-12-14
+AI assistance,AI assistance,생성형 AI,개념,,,2026-12-14
+guardrails,guardrails,생성형 AI,개념,,,2026-12-14
+prompt complexity,prompt design,생성형 AI,개념,프롬프트를 어떻게 짜는지를 가리키는 같은 뜻이라 묶었어요.,,2026-12-14
+chain-of-thought prompting,prompt design,생성형 AI,개념,프롬프트를 어떻게 짜는지를 가리키는 같은 뜻이라 묶었어요.,,2026-12-14
+automation of educational tasks,automation of educational tasks,생성형 AI,개념,,,2026-12-14
+AI ethics,AI ethics,AI 윤리·투명성,개념,,"교육에서 AI를 쓸 때의 윤리, 개인정보, 투명성, 재현 가능성 문제.",2026-12-14
+privacy,privacy,AI 윤리·투명성,개념,,,2026-12-14
+transparency,transparency,AI 윤리·투명성,개념,,,2026-12-14
+replicability,replicability,AI 윤리·투명성,개념,,,2026-12-14
+AI tutoring,AI tutoring,튜터링,개념,,사람 튜터와 컴퓨터·AI 튜터가 학생을 한 단계씩 돕는 방식과 그 효과.,2026-12-14
+intelligent tutoring systems,intelligent tutoring systems,튜터링,개념,,,2026-12-14
+human tutoring,human tutoring,튜터링,개념,,,2026-12-14
+step-based tutoring,step-based tutoring,튜터링,개념,,,2026-12-14
+interaction granularity,interaction granularity,튜터링,개념,,,2026-12-14
+computer-based instruction,computer-based instruction,튜터링,개념,,,2026-12-14
+feedback,feedback,피드백,개념,,"누가(교사, AI, 동료) 어떤 피드백을 어떻게 주는지, 피드백의 질과 수준.",2026-12-14
+AI-generated feedback,AI-generated feedback,피드백,개념,,,2026-12-14
+generative AI feedback,AI-generated feedback,피드백,개념,생성형 AI가 만든 피드백이라는 같은 뜻이에요.,,2026-12-14
+automated writing evaluation,automated writing evaluation,피드백,개념,,,2026-12-14
+teacher feedback,teacher feedback,피드백,개념,,,2026-12-14
+human tutor feedback,teacher feedback,피드백,개념,사람 교수자가 준 피드백이라는 같은 뜻이라 교사 피드백과 묶었어요.,,2026-12-14
+peer feedback,peer feedback,피드백,개념,,,2026-12-14
+learnersourcing,learnersourcing,피드백,개념,,,2026-12-14
+feedback quality,feedback quality,피드백,개념,,,2026-12-14
+feedback levels,feedback levels,피드백,개념,,,2026-12-14
+feed forward,feed forward,피드백,개념,,,2026-12-14
+praise,praise,피드백,개념,,,2026-12-14
+good feedback practice,good feedback practice,피드백,개념,,,2026-12-14
+Matthew effect,Matthew effect,피드백,개념,,,2026-12-14
+student preference,student preference,피드백,개념,,,2026-12-14
+feedback literacy,feedback literacy,피드백 수용·평가적 판단,개념,,"학생이 피드백을 받아들이고 스스로 판단해 고치는 쪽. 피드백 리터러시, 내적 피드백, 평가적 판단, 고쳐 쓰기.",2026-12-14
+internal feedback,internal feedback,피드백 수용·평가적 판단,개념,,,2026-12-14
+evaluative judgment,evaluative judgment,피드백 수용·평가적 판단,개념,,,2026-12-14
+self-assessment,self-assessment,피드백 수용·평가적 판단,개념,,,2026-12-14
+feedback uptake,feedback uptake,피드백 수용·평가적 판단,개념,,,2026-12-14
+essay revision,feedback uptake,피드백 수용·평가적 판단,개념,이 논문에서 고쳐 쓰기는 피드백을 받아들인 정도를 재는 같은 대상이라 묶었어요.,,2026-12-14
+formative assessment,formative assessment,평가,개념,,"형성평가처럼 배움을 돕는 평가와, 감독 없이 치르는 평가 같은 평가 맥락.",2026-12-14
+unsupervised assessment,unsupervised assessment,평가,개념,,,2026-12-14
+self-regulated learning,self-regulated learning,자기조절학습,개념,,"학습자가 목표를 세우고 점검하고 조절하는 과정. 메타인지적 게으름, 학습 접근처럼 조절이 약해지거나 달라지는 모습도 함께 둬요.",2026-12-14
+self-regulation,self-regulated learning,자기조절학습,개념,학습 맥락에서 자기조절학습과 같은 뜻이에요.,,2026-12-14
+metacognitive laziness,metacognitive laziness,자기조절학습,개념,,,2026-12-14
+approaches to learning,approaches to learning,자기조절학습,개념,,,2026-12-14
+3P model,approaches to learning,자기조절학습,개념,Biggs의 3P 모형은 학습 접근(심층·표면) 이론의 틀이라 같은 대상으로 묶었어요.,,2026-12-14
+learner profiles,learner profiles,자기조절학습,개념,,,2026-12-14
+socially shared regulation,socially shared regulation,공유·공동 조절,개념,,"모둠이 함께 학습을 조절하는 과정(공유 조절, 공동 조절)과 그것을 일으키는 계기.",2026-12-14
+socially shared regulation of learning,socially shared regulation,공유·공동 조절,개념,같은 개념의 긴 표기예요.,,2026-12-14
+co-regulation,co-regulation,공유·공동 조절,개념,,,2026-12-14
+triggers,triggers,공유·공동 조절,개념,,,2026-12-14
+collaborative learning,collaborative learning,공유·공동 조절,개념,,,2026-12-14
+hybrid intelligence,hybrid intelligence,인간-AI 협력,개념,,"사람과 AI가 함께 생각하고 조절하는 하이브리드 지능, 인간-AI 협업.",2026-12-14
+human-AI collaboration,human-AI collaboration,인간-AI 협력,개념,,,2026-12-14
+student agency,student agency,학습자 주체성·과의존,개념,,"AI 도움 속에서 학습자가 주도권을 지키는지, 아니면 AI에 지나치게 기대는지.",2026-12-14
+overreliance,overreliance,학습자 주체성·과의존,개념,,,2026-12-14
+cognitive offloading,cognitive offloading,인지 외주화와 잔여,개념,,"생각을 도구에 맡기는 일(오프로딩, 외주화, 재배분)과 도구와 함께한 뒤 학습자에게 남는 것(Salomon의 effects with/of, 인지적 잔여).",2026-12-14
+cognitive outsourcing,cognitive outsourcing,인지 외주화와 잔여,개념,,,2026-12-14
+cognitive reallocation,cognitive reallocation,인지 외주화와 잔여,개념,,,2026-12-14
+efficiency paradox,efficiency paradox,인지 외주화와 잔여,개념,,,2026-12-14
+illusion of learning,illusion of learning,인지 외주화와 잔여,개념,,,2026-12-14
+effects with technology,effects with technology,인지 외주화와 잔여,개념,,,2026-12-14
+effects of technology,cognitive residue,인지 외주화와 잔여,개념,Salomon 외(1991)는 기술의 효과(effects of)를 함께한 뒤 남는 인지적 잔여로 정의해요. 같은 뜻이라 묶었어요.,,2026-12-14
+cognitive residue,cognitive residue,인지 외주화와 잔여,개념,,,2026-12-14
+mindfulness,mindfulness,인지 외주화와 잔여,개념,,,2026-12-14
+scaffolding,scaffolding,스캐폴딩,개념,,"학습자가 혼자서는 못 하는 일을 해내도록 돕는 임시 지원. 메타인지 스캐폴딩, 컴퓨터 기반 스캐폴딩, 근접발달영역.",2026-12-14
+computer-based scaffolding,computer-based scaffolding,스캐폴딩,개념,,,2026-12-14
+metacognitive scaffolding,metacognitive scaffolding,스캐폴딩,개념,,,2026-12-14
+zone of proximal development,zone of proximal development,스캐폴딩,개념,,,2026-12-14
+fading,fading,페이딩·적응적 교수,개념,,도움을 줄이거나 학습자 수준에 맞춰 바꾸는 설계. 전문성 역전 효과가 그 근거예요.,2026-12-14
+adaptive instruction,adaptive instruction,페이딩·적응적 교수,개념,,,2026-12-14
+expertise reversal effect,expertise reversal effect,페이딩·적응적 교수,개념,,,2026-12-14
+learner expertise,learner expertise,페이딩·적응적 교수,개념,,,2026-12-14
+cognitive load theory,cognitive load theory,인지부하,개념,,"작업기억의 한계와 그것을 고려한 교수설계. 인지부하 이론, 스키마 획득, 주의 분산 효과.",2026-12-14
+cognitive load,cognitive load theory,인지부하,개념,같은 이론과 그 대상을 가리키는 표기예요.,,2026-12-14
+working memory,working memory,인지부하,개념,,,2026-12-14
+schema,schema acquisition,인지부하,개념,이 논문들에서 스키마는 스키마 획득을 뜻해요.,,2026-12-14
+schema acquisition,schema acquisition,인지부하,개념,,,2026-12-14
+means-ends analysis,means-ends analysis,인지부하,개념,,,2026-12-14
+split-attention effect,split-attention effect,인지부하,개념,,,2026-12-14
+cognitive theory of multimedia learning,multimedia learning,멀티미디어 학습,개념,멀티미디어 학습을 설명하는 이론 이름이라 같은 대상으로 묶었어요.,말과 그림을 함께 쓸 때 사람이 어떻게 배우는지(Mayer의 멀티미디어 학습 인지 이론).,2026-12-14
+multimedia learning,multimedia learning,멀티미디어 학습,개념,,,2026-12-14
+dual channels,dual channels,멀티미디어 학습,개념,,,2026-12-14
+generative processing,generative processing,멀티미디어 학습,개념,,,2026-12-14
+worked examples,worked examples,예제와 설명,개념,,"풀이 예제로 배우기, 스스로 설명하기, 남에게 설명하며 배우기.",2026-12-14
+subgoal labeling,subgoal labeling,예제와 설명,개념,,,2026-12-14
+self-explanation,self-explanation,예제와 설명,개념,,,2026-12-14
+learning by explaining,learning by explaining,예제와 설명,개념,,,2026-12-14
+problem solving,problem solving,문제 해결,개념,,"문제 해결 과정과 문제 기반 학습, 과제의 복잡성.",2026-12-14
+problem-based learning,problem-based learning,문제 해결,개념,,,2026-12-14
+task complexity,task complexity,문제 해결,개념,,,2026-12-14
+transfer,transfer,전이,개념,,배운 것을 새로운 상황에 옮겨 쓰는 일.,2026-12-14
+instructional design principles,instructional design principles,교수설계,개념,,학습 환경과 수업을 설계하는 원리.,2026-12-14
+instructional design,instructional design principles,교수설계,개념,교수설계와 그 원리를 가리키는 같은 대상이에요.,,2026-12-14
+learning environments,learning environments,교수설계,개념,,,2026-12-14
+design-based research,design-based research,설계 기반 연구,개념,,실제 교실에서 설계를 되풀이해 고치며 이론을 세우는 연구 방식(DBR).,2026-12-14
+iterative design,iterative design,설계 기반 연구,개념,,,2026-12-14
+theory development,theory development,설계 기반 연구,개념,,,2026-12-14
+usable knowledge,usable knowledge,설계 기반 연구,개념,,,2026-12-14
+educational research methodology,educational research methodology,설계 기반 연구,개념,,,2026-12-14
+online learning,online learning,온라인·원격 학습,개념,,"온라인 학습과 원격교육, 컴퓨터를 매개로 한 소통, 매체 선택.",2026-12-14
+distance education,distance education,온라인·원격 학습,개념,,,2026-12-14
+distance education pedagogy,distance education,온라인·원격 학습,개념,원격교육과 그 교수법을 가리키는 같은 대상이에요.,,2026-12-14
+computer-mediated communication,computer-mediated communication,온라인·원격 학습,개념,,,2026-12-14
+media selection,media selection,온라인·원격 학습,개념,,,2026-12-14
+interaction,interaction,상호작용,개념,,"학습자-내용, 학습자-교수자, 학습자-학습자 상호작용(Moore)과 그 질.",2026-12-14
+interaction quality,interaction quality,상호작용,개념,,,2026-12-14
+learner-content interaction,learner-content interaction,상호작용,개념,,,2026-12-14
+learner-instructor interaction,learner-instructor interaction,상호작용,개념,,,2026-12-14
+learner-learner interaction,learner-learner interaction,상호작용,개념,,,2026-12-14
+internal didactic conversation,internal didactic conversation,상호작용,개념,,,2026-12-14
+asynchronous online discussion,asynchronous online discussion,온라인 토론,개념,,"비동시 온라인 토론, 소집단 토론과 전체 토론.",2026-12-14
+small-group discussion,small-group discussion,온라인 토론,개념,,,2026-12-14
+whole-class discussion,whole-class discussion,온라인 토론,개념,,,2026-12-14
+community of inquiry,community of inquiry,탐구공동체,개념,,"탐구공동체 모형과 세 실재감(인지적, 사회적, 교수 실재감).",2026-12-14
+cognitive presence,cognitive presence,탐구공동체,개념,,,2026-12-14
+social presence,social presence,탐구공동체,개념,,,2026-12-14
+teaching presence,teaching presence,탐구공동체,개념,,,2026-12-14
+learning analytics,learning analytics,학습분석,개념,,"학습 기록 데이터로 학습 과정을 읽고 돕는 일. 다중모달 학습분석, 과정 마이닝, 대시보드.",2026-12-14
+multimodal learning analytics,multimodal learning analytics,학습분석,개념,,,2026-12-14
+trace data,trace data,학습분석,개념,,,2026-12-14
+dashboards,dashboards,학습분석,개념,,,2026-12-14
+study success,study success,학업 성공·중도탈락,개념,,"학업 성공, 학업 지속, 중도탈락 예측과 그 개입.",2026-12-14
+retention,retention,학업 성공·중도탈락,개념,,,2026-12-14
+dropout prediction,dropout prediction,학업 성공·중도탈락,개념,,,2026-12-14
+interventions,interventions,학업 성공·중도탈락,개념,,,2026-12-14
+motivation,motivation,동기·정서,개념,,"동기, 흥미, 자기결정성 이론, 불안, 가치 개입.",2026-12-14
+self-determination theory,self-determination theory,동기·정서,개념,,,2026-12-14
+L2 motivational self system,L2 motivational self system,동기·정서,개념,,,2026-12-14
+interest development,interest development,동기·정서,개념,,,2026-12-14
+utility value intervention,utility value intervention,동기·정서,개념,,,2026-12-14
+anxiety,anxiety,동기·정서,개념,,,2026-12-14
+situated cognition,situated cognition,상황 인지·분산 인지,개념,,"앎이 상황과 공동체, 도구 속에 있다는 관점. 인지적 도제, 실천공동체, 분산 인지.",2026-12-14
+cognitive apprenticeship,cognitive apprenticeship,상황 인지·분산 인지,개념,,,2026-12-14
+authentic activity,authentic activity,상황 인지·분산 인지,개념,,,2026-12-14
+communities of practice,communities of practice,상황 인지·분산 인지,개념,,,2026-12-14
+enculturation,enculturation,상황 인지·분산 인지,개념,,,2026-12-14
+inert knowledge,inert knowledge,상황 인지·분산 인지,개념,,,2026-12-14
+distributed cognition,distributed cognition,상황 인지·분산 인지,개념,,,2026-12-14
+cognitive-behaviourism,cognitive-behaviourism,학습 이론의 흐름,개념,,"인지행동주의, 사회구성주의, 연결주의처럼 원격교육 교수법을 받쳐 온 학습 이론의 세대.",2026-12-14
+social constructivism,social constructivism,학습 이론의 흐름,개념,,,2026-12-14
+connectivism,connectivism,학습 이론의 흐름,개념,,,2026-12-14
+network learning,connectivism,학습 이론의 흐름,개념,이 논문에서 네트워크 학습은 연결주의 교수법을 가리켜요.,,2026-12-14
+TPACK,TPACK,교사 지식·TPACK,개념,,교사가 기술을 수업에 녹이는 데 필요한 지식(TPACK)과 기술 통합.,2026-12-14
+teacher knowledge,teacher knowledge,교사 지식·TPACK,개념,,,2026-12-14
+contextual knowledge,contextual knowledge,교사 지식·TPACK,개념,,,2026-12-14
+technology integration,technology integration,교사 지식·TPACK,개념,,,2026-12-14
+teacher education,teacher professional development,교사 연수,개념,교사 전문성을 키우는 교육이라는 같은 대상이에요.,교사 전문성 개발과 교사 효능감.,2026-12-14
+teacher professional development,teacher professional development,교사 연수,개념,,,2026-12-14
+teacher self-efficacy,teacher self-efficacy,교사 연수,개념,,,2026-12-14
+digital games,game-based learning,게임기반학습,개념,디지털 게임으로 배우기라는 같은 대상이에요.,디지털 게임으로 배우기와 게임 설계.,2026-12-14
+game-based learning,game-based learning,게임기반학습,개념,,,2026-12-14
+game design,game design,게임기반학습,개념,,,2026-12-14
+value-added research,value-added research,게임기반학습,개념,,,2026-12-14
+computational thinking,computational thinking,컴퓨팅 사고,개념,,컴퓨팅 사고와 프로그래밍 학습.,2026-12-14
+collaborative programming,programming,컴퓨팅 사고,개념,프로그래밍 학습이라는 같은 대상이에요.,,2026-12-14
+Python programming,programming,컴퓨팅 사고,개념,프로그래밍 학습이라는 같은 대상이에요.,,2026-12-14
+academic writing,academic writing,글쓰기,개념,,"학술적 글쓰기, 논증적 글쓰기, 외국어 글쓰기와 어휘.",2026-12-14
+argumentative writing,argumentative writing,글쓰기,개념,,,2026-12-14
+EFL writing,EFL writing,글쓰기,개념,,,2026-12-14
+lexical resources,lexical resources,글쓰기,개념,,,2026-12-14
+active learning,active learning,능동 학습,개념,,능동 학습과 거꾸로 교실.,2026-12-14
+flipped classroom,flipped classroom,능동 학습,개념,,,2026-12-14
+intellectual disability,intellectual disability,접근성·특수교육,개념,,"지적장애 학생, 특수교육, 접근성.",2026-12-14
+special education,special education,접근성·특수교육,개념,,,2026-12-14
+accessibility,accessibility,접근성·특수교육,개념,,,2026-12-14
+spherical video-based virtual reality,spherical video-based virtual reality,가상현실,개념,,360도 영상 기반 가상현실 같은 몰입형 매체.,2026-12-14
+educational technology,educational technology,교육공학 일반,개념,,교육공학 전반을 가리키는 넓은 표기.,2026-12-14
+randomized controlled trial,randomized controlled trial,무작위 실험,방법,,참여자를 무작위로 나눠 비교하는 실험 설계.,2026-12-14
+randomized controlled experiment,randomized controlled trial,무작위 실험,방법,같은 설계의 다른 표기예요.,,2026-12-14
+cluster-randomized experiment,cluster-randomized experiment,무작위 실험,방법,,,2026-12-14
+quasi-experiment,quasi-experiment,준실험·현장 실험,방법,,무작위 배정 없이 비교하거나 실제 현장에서 하는 실험.,2026-12-14
+field experiment,field experiment,준실험·현장 실험,방법,,,2026-12-14
+meta-analysis,meta-analysis,메타분석,방법,,여러 연구 결과를 효과크기로 모아 분석하는 방법과 조절 변수 분석.,2026-12-14
+effect size,effect size,메타분석,방법,,,2026-12-14
+moderator analysis,moderator analysis,메타분석,방법,,,2026-12-14
+intervention duration,moderator analysis,메타분석,방법,이 논문에서 개입 기간은 조절 변수로 분석한 대상이에요.,,2026-12-14
+systematic review,systematic review,문헌 검토,방법,,체계적 문헌 검토와 범위 검토.,2026-12-14
+systematic scoping review,scoping review,문헌 검토,방법,,,2026-12-14
+ANCOVA,ANCOVA,통계 분석,방법,,"공분산분석, 다변량분석, 구조방정식처럼 쓰인 통계 기법.",2026-12-14
+MANOVA,MANOVA,통계 분석,방법,,,2026-12-14
+structural equation modeling,structural equation modeling,통계 분석,방법,,,2026-12-14
+LIWC,LIWC,텍스트·관계 분석,방법,,"글의 말투를 세는 LIWC, 사회 연결망 분석, 과정 마이닝 같은 분석 기법.",2026-12-14
+social network analysis,social network analysis,텍스트·관계 분석,방법,,,2026-12-14
+process mining,process mining,텍스트·관계 분석,방법,,,2026-12-14
+Kirkpatrick model,Kirkpatrick model,평가 모형,방법,,연수 효과를 단계로 보는 Kirkpatrick 모형 같은 평가 틀.,2026-12-14
+higher education,higher education,대학·대학원,맥락,,"고등교육, 대학원 교육, K-16.",2026-12-14
+graduate education,graduate education,대학·대학원,맥락,,,2026-12-14
+K-16,K-16,대학·대학원,맥락,,,2026-12-14
+middle school,middle school,초중등,맥락,,"중학교, 고등학교, 중등교육.",2026-12-14
+high school,high school,초중등,맥락,,,2026-12-14
+secondary education,secondary education,초중등,맥락,,,2026-12-14
+mathematics learning,mathematics learning,교과 맥락,맥락,,"수학, 물리, STEM 같은 교과 맥락.",2026-12-14
+physics education,physics education,교과 맥락,맥락,,,2026-12-14
+STEM education,STEM education,교과 맥락,맥락,,,2026-12-14
+EFL,EFL,외국어 학습자,맥락,,"EFL, 영어 학습자.",2026-12-14
+English language learners,EFL,외국어 학습자,맥락,영어를 외국어로 배우는 학습자라는 같은 대상이에요.,,2026-12-14
