@@ -13,11 +13,10 @@
     "현재 소속·직위": "aff", "확인 출처": "src", "확인 날짜": "checked", "주된 연구 갈래": "branches",
     "연구 관심": "interests", "대표 업적·기여": "contrib", "설명": "desc", "이 시트의 논문 DOI": "dois", "확인 범위": "verify"
   };
-  const GROUPS = ["주요 학자", "교수급 학자", "확인 못 한 저자"];
+  const GROUPS = ["주요 학자", "교수급 학자"];
   const GROUP_NOTE = {
     "주요 학자": "본류 논문의 저자이거나, 이 시트에 논문이 두 편 이상 나오는 교수급 학자",
-    "교수급 학자": "이 시트에 한 편 나오는 교수급 학자",
-    "확인 못 한 저자": "본류 논문의 저자지만 지금 소속이나 직위를 1차 출처로 확인하지 못한 사람"
+    "교수급 학자": "이 시트에 한 편 나오는 교수급 학자"
   };
   const st = { list: [], byId: new Map(), byDoi: new Map(), loaded: false, current: "", q: "" };
 
@@ -30,7 +29,7 @@
       const n = {};
       head.forEach((k, j) => { if (k) n[k] = String(r[j] || "").normalize("NFC").trim(); });
       return n;
-    }).filter(n => n.id && n.name);
+    }).filter(n => n.id && n.name && n.aff && GROUPS.includes(n.group));
   }
   async function load() {
     const sources = [];
@@ -191,7 +190,7 @@
       st.loaded = true;
       $("#sc-status").hidden = true;
       const n = (g) => list.filter(s => s.group === g).length;
-      $("#sc-count").textContent = `학자 ${list.length}명 · 주요 ${n("주요 학자")} · 교수급 ${n("교수급 학자")} · 확인 못 함 ${n("확인 못 한 저자")}`;
+      $("#sc-count").textContent = `학자 ${list.length}명 · 주요 ${n("주요 학자")} · 교수급 ${n("교수급 학자")}`;
       renderIndex();
       if (st.pending !== undefined) { const id = st.pending; st.pending = undefined; id ? renderEntry(id) : renderOverview(); }
       else applyHash();
