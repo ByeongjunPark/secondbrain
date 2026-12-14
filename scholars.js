@@ -11,10 +11,21 @@
   const FIELDS = {
     "추가 날짜": "date", "학자 ID": "id", "이름": "name", "논문 속 표기": "aliases", "구분": "group",
     "현재 소속·직위": "aff", "확인 출처": "src", "확인 날짜": "checked", "주된 연구 갈래": "branches",
-    "연구 관심": "interests", "대표 업적·기여": "contrib", "설명": "desc", "이 시트의 논문 DOI": "dois", "확인 범위": "verify"
+    "연구 관심": "interests", "대표 업적·기여": "contrib", "설명": "desc", "이 시트의 논문 DOI": "dois", "확인 범위": "verify",
+    "패러다임": "paradigm", "본류 원전": "canon"
   };
-  const GROUPS = ["주요 학자", "교수급 학자"];
+  const GROUPS = ["대표 학자", "국내 교육공학자", "주요 학자", "교수급 학자"];
+  const PARADIGMS = ["행동주의", "인지주의", "구성주의", "사회문화", "연결주의"];
+  const PARADIGM_NOTE = {
+    "행동주의": "배움을 관찰할 수 있는 행동의 변화로 보고, 작은 단계와 즉각 피드백, 강화로 설계해요.",
+    "인지주의": "배움을 머릿속 정보 처리로 보고, 작업기억의 한계와 지식 구조에 맞춰 설계해요.",
+    "구성주의": "학습자가 경험과 부딪치며 의미를 스스로 짓는다고 보고, 실제 과제와 탐구를 중심에 둬요.",
+    "사회문화": "배움이 사람들 사이의 참여와 도구의 매개 속에서 먼저 일어난다고 봐요.",
+    "연결주의": "지식이 사람과 자료의 연결망에 퍼져 있고, 배움은 그 연결을 만들고 가꾸는 일이라고 봐요."
+  };
   const GROUP_NOTE = {
+    "대표 학자": "교육공학의 뿌리를 이룬 학자 30명을 다섯 학습관으로 나눴어요. 누구를 넣을지는 체텔의 판단이라 시트에서 고칠 수 있어요. 학습관 구분은 거친 지도이고, 여러 갈래에 걸친 학자도 많아요.",
+    "국내 교육공학자": "국내 대학의 교육공학 전공 교수 가운데, 대학 교수진 쪽에서 직위를 확인한 분만 넣어요.",
     "주요 학자": "본류 논문의 저자이거나, 이 시트에 논문이 두 편 이상 나오는 교수급 학자",
     "교수급 학자": "이 시트에 한 편 나오는 교수급 학자"
   };
@@ -79,6 +90,15 @@
     if (!ps.length) return "";
     return `<section class="nt-sec"><h3>이 시트에 나오는 논문 ${ps.length}편</h3><div class="nt-rel">${ps.map(p => `<button type="button" class="nt-relbtn" data-open="${p._i}"><span>${esc(SB.shortAuthors(p.authors))}${p.year ? ` (${esc(p.year)})` : ""}${p.isMain ? " · 본류" : ""}</span>${esc(p.title)}</button>`).join("")}</div></section>`;
   }
+  function canonBlock(s) {
+    const lines = String(s.canon || "").split(/\n+/).map(l => l.trim()).filter(Boolean);
+    if (!lines.length) return "";
+    return `<section class="nt-sec"><h3>본류 원전</h3><ul class="sc-canon">${lines.map(l => {
+      const [cite, ref] = l.split(" | ").map(x => (x || "").trim());
+      const doi = /^10\.\S+$/.test(ref || "") ? ref : "";
+      return `<li>${esc(cite)}${doi ? ` <a href="https://doi.org/${encodeURI(doi)}" target="_blank" rel="noopener">doi:${esc(doi)}</a>` : (ref ? ` <span class="muted">${esc(ref)}</span>` : "")}</li>`;
+    }).join("")}</ul></section>`;
+  }
   function srcLink(s) {
     if (!/^https:\/\//.test(s.src || "")) return esc(s.src || "");
     let host = s.src;
@@ -93,7 +113,7 @@
     const branches = String(s.branches || "").split(/[,;]/).map(b => b.trim()).filter(Boolean);
     box.innerHTML = `
       <article class="note scholar">
-        <p class="eyebrow">${esc(s.group || "")}</p>
+        <p class="eyebrow">${esc(s.group || "")}${s.paradigm ? ` · ${esc(s.paradigm)}` : ""}</p>
         <h2 class="nt-title serif">${esc(s.name)}</h2>
         ${s.aliases ? `<p class="nt-en">논문 속 표기: ${esc(s.aliases)}</p>` : ""}
         <div class="sc-aff${s.aff ? "" : " unknown"}">
@@ -105,6 +125,7 @@
         ${s.interests ? `<section class="nt-sec"><h3>연구 관심</h3><p>${esc(s.interests)}</p></section>` : ""}
         ${s.desc ? `<section class="nt-sec"><h3>어떤 학자인가요</h3>${paras(s.desc)}</section>` : ""}
         ${s.contrib ? `<section class="nt-sec"><h3>대표 업적과 기여</h3>${paras(s.contrib)}</section>` : ""}
+        ${canonBlock(s)}
         ${papersBlock(s)}
         ${s.verify ? `<section class="nt-sec nt-verify"><h3>확인 범위</h3><p>${esc(s.verify)}</p></section>` : ""}
         <p class="nt-back"><a href="#scholars" data-scholar-home>학자 목록으로</a></p>
@@ -118,18 +139,27 @@
     m.forEach(list => list.sort((a, b) => lastName(a).localeCompare(lastName(b), "en")));
     return [...m.entries()].sort((a, b) => (GROUPS.indexOf(a[0]) + 1 || 99) - (GROUPS.indexOf(b[0]) + 1 || 99));
   }
+  const card = s => `<a class="nt-card sc-card" href="#s-${encodeURIComponent(s.id)}" data-scholar="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(s.aff || "소속 확인 못 함")}</span></a>`;
+  function byParadigm(ss) {
+    const m = new Map(PARADIGMS.map(p => [p, []]));
+    ss.forEach(s => { const p = PARADIGMS.includes(s.paradigm) ? s.paradigm : "기타"; if (!m.has(p)) m.set(p, []); m.get(p).push(s); });
+    return [...m.entries()].filter(([, l]) => l.length);
+  }
   function renderOverview() {
     st.current = "";
     $("#sc-main").innerHTML = `<div class="nt-overview">${groupsOf(st.list).map(([g, ss]) => `
       <section class="nt-group"><h3>${esc(g)} <span>${ss.length}</span></h3>
         ${GROUP_NOTE[g] ? `<p class="sc-gnote">${esc(GROUP_NOTE[g])}</p>` : ""}
-        <div class="nt-cards">${ss.map(s => `<a class="nt-card sc-card" href="#s-${encodeURIComponent(s.id)}" data-scholar="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(s.aff || "소속 확인 못 함")}</span></a>`).join("")}</div>
+        ${g === "대표 학자" ? byParadigm(ss).map(([p, l]) => `
+          <div class="sc-para"><h4>${esc(p)} <span>${l.length}</span></h4>${PARADIGM_NOTE[p] ? `<p class="sc-gnote">${esc(PARADIGM_NOTE[p])}</p>` : ""}
+            <div class="nt-cards">${l.map(card).join("")}</div></div>`).join("")
+          : `<div class="nt-cards">${ss.map(card).join("")}</div>`}
       </section>`).join("")}</div>`;
     markIndex();
   }
   function renderIndex() {
     const q = st.q.trim().toLowerCase();
-    const ss = q ? st.list.filter(s => [s.name, s.aliases, s.aff, s.interests, s.branches].join(" ").toLowerCase().includes(q)) : st.list;
+    const ss = q ? st.list.filter(s => [s.name, s.aliases, s.aff, s.interests, s.branches, s.paradigm].join(" ").toLowerCase().includes(q)) : st.list;
     $("#sc-index").innerHTML = ss.length ? groupsOf(ss).map(([g, list]) => `
       <div class="nt-ixg"><p class="nt-ixh">${esc(g)}</p><ol>${list.map(s => `<li><a href="#s-${encodeURIComponent(s.id)}" data-scholar="${esc(s.id)}">${esc(s.name)}</a></li>`).join("")}</ol></div>`).join("")
       : `<p class="muted nt-none">찾는 학자가 없어요.</p>`;
