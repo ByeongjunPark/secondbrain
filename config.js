@@ -18,6 +18,9 @@ window.SECOND_BRAIN_CONFIG = {
   // 연구방법 공부노트 탭(「방법 노트」)의 번호와, 시트를 못 읽을 때 대신 읽을 파일
   NOTES_GID: "2085216018",
   NOTES_FALLBACK_CSV: "data/notes.csv",
+  // 학자 사전 탭(「학자 사전」)의 번호와, 시트를 못 읽을 때 대신 읽을 파일
+  SCHOLARS_GID: "50400792",
+  SCHOLARS_FALLBACK_CSV: "data/scholars.csv",
   TITLE: "체텔의 머릿속",
   AXES: ["피드백 리터러시", "페이딩 설계", "학습자 주체성·SRL"]
 };

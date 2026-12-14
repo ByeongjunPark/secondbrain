@@ -258,7 +258,8 @@
   // ---------- 상세 ----------
   function openDetail(p) {
     SB.detailPaper = p;
-    const cite = `${esc(p.authors || "")}${p.year ? ` (${esc(p.year)})` : ""}${p.journal ? ". <i>" + esc(p.journal) + "</i>" : ""}${p.doi ? `. <a href="${doiUrl(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}`;
+    const al = SB.authorLinkify ? SB.authorLinkify(esc(p.authors || ""), p.doi) : { html: esc(p.authors || ""), missed: [] };
+    const cite = `${al.html}${p.year ? ` (${esc(p.year)})` : ""}${p.journal ? ". <i>" + esc(p.journal) + "</i>" : ""}${p.doi ? `. <a href="${doiUrl(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}`;
     const linked = p.citedFromPapers.length ? `<p class="lineage-links">${p.citedFromPapers.map(x => `<a href="#p${x._i}" data-open="${x._i}">${esc(shortAuthors(x.authors))}${x.year ? ` (${esc(x.year)})` : ""}</a>`).join(" · ")}</p>` : "";
     const lineage = p.lineageNote ? `<section class="sec"><h3>인용 사슬</h3><p>${esc(p.lineageNote)}</p>${linked}</section>` : p.citedFromDois.length ? `<section class="sec"><h3>인용 사슬</h3><p>${p.citedFromDois.map(d => {
       const src = SB.byDoi && SB.byDoi.get(d.toLowerCase());
@@ -269,6 +270,7 @@
     $("#d-body").innerHTML = `
       <h2 class="d-title" id="d-title">${p.doi ? `<a href="${doiUrl(p.doi)}" target="_blank" rel="noopener">${esc(p.title)}</a>` : esc(p.title)}</h2>
       <p class="d-cite">${cite}</p>
+      ${al.missed.length ? `<p class="d-scholars">학자 사전: ${al.missed.map(s => `<a href="#s-${encodeURIComponent(s.id)}" data-scholar="${esc(s.id)}">${esc(s.name)}</a>`).join(" · ")}</p>` : ""}
       ${badges(p)}${axisLine(p)}
       ${p.keywordList.length ? `<div class="kwcloud" style="margin-top:10px">${p.keywordList.map(k => `<button type="button" class="kwbtn" data-kw="${esc(normKey(k))}">${esc(k)}</button>`).join("")}</div>` : ""}
       ${SECTIONS.filter(([k]) => p[k]).map(([k, label, cls]) => `
@@ -299,7 +301,7 @@
   SB.refreshDetailTerms = () => { const d = $("#detail"); if (d.open && SB.detailPaper) { const y = d.scrollTop; openDetail(SB.detailPaper); d.scrollTop = y; } };
 
   // ---------- 보기 전환 ----------
-  const VIEWS = ["graph", "list", "letters", "notes"];
+  const VIEWS = ["graph", "list", "letters", "notes", "scholars"];
   function setView(v) {
     if (!VIEWS.includes(v)) v = "graph";
     document.querySelectorAll(".views [data-view]").forEach(b => b.setAttribute("aria-selected", b.dataset.view === v));
@@ -307,6 +309,7 @@
     if (v === "graph" && SB.onShow) SB.onShow();
     if (v === "letters" && SB.onLettersShow) SB.onLettersShow();
     if (v === "notes" && SB.onNotesShow) SB.onNotesShow();
+    if (v === "scholars" && SB.onScholarsShow) SB.onScholarsShow();
     try { localStorage.setItem("sb-view", v); } catch (_) {}
   }
   SB.setView = setView;
@@ -359,6 +362,7 @@
   try { initial = localStorage.getItem("sb-view") || "graph"; } catch (_) {}
   if (/^#(letters|mind|l\d+)$/.test(location.hash)) initial = "letters";
   if (/^#(notes|n-.+)$/.test(location.hash)) initial = "notes";
+  if (/^#(scholars|s-.+)$/.test(location.hash)) initial = "scholars";
   setView(VIEWS.includes(initial) ? initial : "graph");
 
   load().then((papers) => {

@@ -612,3 +612,17 @@ a.term:hover, a.term:focus-visible { color: var(--classic); text-decoration-styl
   .nt-table { font-size: 13px; }
   .nt-table th, .nt-table td { padding: 6px 8px; }
 }
+
+/* 학자 사전 */
+.sc-aff { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--border-2); border-radius: 12px; background: var(--surface); }
+.sc-aff.unknown { border-style: dashed; background: none; }
+.sc-aff .sc-lab { display: block; font-size: 12px; letter-spacing: .06em; color: var(--classic); font-weight: 600; }
+.sc-aff p { margin: 6px 0 0; font-size: 15.5px; line-height: 1.65; }
+.sc-aff.unknown p { color: var(--muted); }
+.sc-aff .sc-src { font-size: 13px; color: var(--faint); font-family: var(--mono); }
+.sc-aff .sc-src a { color: var(--muted); }
+.sc-badges { margin-top: 10px; }
+.sc-gnote { margin: -4px 0 10px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+.d-cite a.scholar-link, .d-scholars a { color: var(--text); text-decoration: none; border-bottom: 1px dotted var(--classic); }
+.d-cite a.scholar-link:hover, .d-scholars a:hover { color: var(--classic); border-bottom-style: solid; }
+.d-scholars { margin: 6px 0 0; font-size: 13px; color: var(--faint); }

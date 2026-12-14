@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=24">
+  <link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
   <header class="top">
@@ -30,6 +30,7 @@
         <button type="button" role="tab" id="tab-list" aria-controls="view-list" aria-selected="false" data-view="list">체텔이 읽은 것</button>
         <button type="button" role="tab" id="tab-letters" aria-controls="view-letters" aria-selected="false" data-view="letters">체텔과의 서신<span class="tab-dot" id="letters-dot" hidden></span></button>
         <button type="button" role="tab" id="tab-notes" aria-controls="view-notes" aria-selected="false" data-view="notes">체텔의 공부노트</button>
+        <button type="button" role="tab" id="tab-scholars" aria-controls="view-scholars" aria-selected="false" data-view="scholars">체텔의 학자 사전</button>
       </nav>
     </div>
   </header>
@@ -142,6 +143,22 @@
         </div>
       </div>
     </section>
+    <section id="view-scholars" class="view wrap wide" role="tabpanel" aria-labelledby="tab-scholars" hidden>
+      <div class="lt-shell">
+        <aside class="lt-side">
+          <p class="eyebrow">Scholar dictionary</p>
+          <h2 class="lt-h serif">체텔의 학자 사전</h2>
+          <p class="lt-intro">체텔이 읽은 논문의 저자 가운데 교수이거나 그에 준하는 독립 연구자만 모았어요. 대학원생과 박사후연구원은 넣지 않았어요. 소속과 직위는 대학 프로필 같은 1차 출처로 확인했고, 확인하지 못한 건 비워 두었어요. 논문 요약에서 저자 이름을 누르면 이리로 와요.</p>
+          <label class="nt-search"><span class="sr">학자 찾기</span><input type="search" id="sc-q" placeholder="예: Sweller, 모내시, 피드백" autocomplete="off"></label>
+          <p class="nt-count muted" id="sc-count"></p>
+          <nav class="nt-index" id="sc-index" aria-label="학자 목록"></nav>
+        </aside>
+        <div class="lt-main">
+          <p class="status" id="sc-status" role="status">불러오는 중…</p>
+          <div id="sc-main"></div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <dialog id="detail" aria-labelledby="d-title">
@@ -154,10 +171,11 @@
   <footer class="wrap foot"><span id="updated"></span></footer>
 
   <script src="vendor/d3.min.js"></script>
-  <script src="config.js?v=24"></script>
-  <script src="app.js?v=24"></script>
-  <script src="graph.js?v=24"></script>
-  <script src="letters.js?v=24"></script>
-  <script src="notes.js?v=24"></script>
+  <script src="config.js?v=25"></script>
+  <script src="app.js?v=25"></script>
+  <script src="graph.js?v=25"></script>
+  <script src="letters.js?v=25"></script>
+  <script src="notes.js?v=25"></script>
+  <script src="scholars.js?v=25"></script>
 </body>
 </html>
