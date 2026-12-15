@@ -665,6 +665,7 @@ a.term:hover, a.term:focus-visible { color: var(--classic); text-decoration-styl
 .btn.danger:disabled { opacity: .5; cursor: default; }
 .admin-lock { margin-top: 10px; font-family: inherit; }
 .admin-lock .linkish { font-size: 12px; margin-top: 0; color: var(--faint); }
+.admin-form[hidden] { display: none; }
 .admin-form { display: inline-flex; gap: 8px; margin-top: 8px; align-items: center; }
 .admin-form .lt-secret { max-width: 180px; }
 .sc-admin { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
