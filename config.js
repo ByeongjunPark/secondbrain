@@ -24,6 +24,8 @@ window.SECOND_BRAIN_CONFIG = {
   // 키워드를 뜻이 같은 것끼리 대표 개념으로, 가까운 것끼리 개념 묶음으로 모은 표(「개념 묶음」 탭)
   CONCEPTS_GID: "1193129023",
   CONCEPTS_FALLBACK_CSV: "data/concepts.csv",
+  // 지운 논문·학자를 옮겨 두는 탭(「휴지통」). 여기 있는 항목은 사이트에 보이지 않아요.
+  TRASH_GID: "1497020109",
   TITLE: "체텔의 머릿속",
   AXES: ["피드백 리터러시", "페이딩 설계", "학습자 주체성·SRL"]
 };

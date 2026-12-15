@@ -161,9 +161,11 @@
     // 시트와 저장소 CSV를 함께 읽고 DOI(없으면 제목)로 합쳐요. 같은 논문이면 시트 쪽을 써요.
     const got = await Promise.allSettled(sources.map(u => fetchText(u).then(t => rowsToRecords(parseCSV(t)))));
     if (!got.some(g => g.status === "fulfilled")) throw got[0] ? got[0].reason : new Error("no source");
+    const trash = await SB.trashReady;
     const seen = new Set(), merged = [];
     got.forEach(g => (g.status === "fulfilled" ? g.value : []).forEach(r => {
       if (!r.title) return;
+      if (trash.has(paperKey(r))) return;
       const id = (normDoi(r.doi) || r.title).toLowerCase();
       if (seen.has(id)) return;
       seen.add(id); merged.push(r);
@@ -172,6 +174,93 @@
     return toPapers(merged);
   }
   const conceptsReady = loadConcepts();
+
+  // ---------- 휴지통과 관리 모드 ----------
+  // 지운 항목은 시트 「휴지통」 탭에 남아요. 시트와 저장소 파일 어디에 있든 휴지통에 있으면 보이지 않아요.
+  // 지우기는 서신 비밀 문구를 아는 사람만, 답장 창구(Apps Script)를 거쳐서 해요.
+  const SECRET_KEY = "sb-reply-secret", LOCAL_TRASH = "sb-trash-local";
+  const ls = {
+    get: (k) => { try { return localStorage.getItem(k) || ""; } catch (_) { return ""; } },
+    set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (_) {} }
+  };
+  function paperKey(r) {
+    const d = normDoi(r.doi).toLowerCase();
+    return d ? "paper:" + d : "paper:t:" + String(r.title || "").normalize("NFC").trim().toLowerCase();
+  }
+  const localTrash = () => { try { return JSON.parse(ls.get(LOCAL_TRASH) || "[]"); } catch (_) { return []; } };
+  async function loadTrash() {
+    const set = new Set(localTrash());
+    if (CFG.SHEET_ID && CFG.TRASH_GID) {
+      try {
+        const rows = parseCSV(await fetchText(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/gviz/tq?tqx=out:csv&headers=1&gid=${encodeURIComponent(CFG.TRASH_GID)}`));
+        const h = (rows[0] || []).map(x => x.trim().normalize("NFC"));
+        const iKind = h.indexOf("종류"), iKey = h.indexOf("키");
+        if (iKind >= 0 && iKey >= 0) rows.slice(1).forEach(r => {
+          const v = String(r[iKey] || "").normalize("NFC").trim().toLowerCase(); if (!v) return;
+          set.add((String(r[iKind] || "").trim() === "학자" ? "scholar:" : "paper:") + v);
+        });
+      } catch (_) {}
+    }
+    return set;
+  }
+  SB.trashReady = loadTrash();
+  SB.paperKey = paperKey;
+  const DEL_ERR = {
+    secret: "비밀 문구가 맞지 않아요. 이 기기에 저장된 문구를 지웠으니 아래에서 잠금을 다시 풀어 주세요.",
+    locked: "비밀 문구가 여러 번 틀려서 한 시간 동안 잠겨 있어요.",
+    no_secret: "답장 창구에 비밀 문구가 아직 설정되지 않았어요.",
+    no: "답장 창구 스크립트를 새 버전으로 바꿔야 지울 수 있어요.",
+    empty: "답장 창구 스크립트를 새 버전으로 바꿔야 지울 수 있어요.",
+    server: "지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+  };
+  async function post(body) {
+    const ep = String(CFG.REPLY_ENDPOINT || "").trim();
+    if (!ep) return { ok: false, error: "server" };
+    try {
+      const res = await fetch(ep, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
+      return await res.json();
+    } catch (_) { return { ok: false, error: "server" }; }
+  }
+  SB.admin = {
+    on: () => !!ls.get(SECRET_KEY),
+    // kind: "paper" | "scholar". 성공하면 이 기기에서도 바로 숨겨요.
+    async remove(kind, key, name) {
+      const secret = ls.get(SECRET_KEY);
+      if (!secret) return { ok: false, msg: DEL_ERR.secret };
+      const r = await post({ secret, action: "delete", kind, key, name });
+      if (r && r.ok) {
+        const k = (kind === "scholar" ? "scholar:" : "paper:") + String(r.key || key).toLowerCase();
+        ls.set(LOCAL_TRASH, JSON.stringify([...new Set([...localTrash(), k])].slice(-300)));
+        return { ok: true };
+      }
+      const err = (r && r.error) || "server";
+      if (err === "secret" || err === "locked") { ls.set(SECRET_KEY, ""); renderAdmin(); }
+      return { ok: false, msg: DEL_ERR[err] || DEL_ERR.server };
+    }
+  };
+  SB.reloadClean = () => { history.replaceState(null, "", location.pathname + location.search); location.reload(); };
+  function renderAdmin(msg, cls) {
+    const box = $("#admin-lock"); if (!box) return;
+    box.innerHTML = SB.admin.on()
+      ? `관리 모드 켜짐 · <button type="button" class="linkish" data-admin-off>잠그기</button>`
+      : `<button type="button" class="linkish" data-admin-open>관리 잠금 풀기</button>
+         <form class="admin-form" hidden><input type="password" class="lt-secret" placeholder="서신 비밀 문구" autocomplete="current-password" aria-label="서신 비밀 문구"><button type="submit" class="btn">풀기</button></form>`;
+    if (msg) box.insertAdjacentHTML("beforeend", `<p class="lt-form-msg${cls ? " " + cls : ""}">${esc(msg)}</p>`);
+  }
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-admin-open]")) { const f = $("#admin-lock .admin-form"); if (f) { f.hidden = !f.hidden; if (!f.hidden) f.querySelector("input").focus(); } return; }
+    if (e.target.closest("[data-admin-off]")) { ls.set(SECRET_KEY, ""); SB.reloadClean(); }
+  });
+  document.addEventListener("submit", async (e) => {
+    const f = e.target.closest("#admin-lock .admin-form"); if (!f) return;
+    e.preventDefault();
+    const i = f.querySelector("input"), secret = i.value.trim();
+    if (!secret) { i.focus(); return; }
+    f.querySelector("button").disabled = true;
+    const r = await post({ secret, action: "check" });
+    if (r && r.ok) { ls.set(SECRET_KEY, secret); location.reload(); return; }
+    renderAdmin(DEL_ERR[(r && r.error) || "server"] || DEL_ERR.server, "err");
+  });
 
   // ---------- 도우미 ----------
   const uniq = (arr) => [...new Set(arr.filter(Boolean))];
@@ -329,10 +418,20 @@
         <button type="button" class="btn" id="copy-apa">APA 서지 복사</button>
         <button type="button" class="btn" id="copy-link">이 논문 링크 복사</button>
         <button type="button" class="btn" id="to-graph">연결망에서 보기</button>
-      </div>`;
+        ${SB.admin.on() ? `<button type="button" class="btn danger" id="del-paper">이 논문 지우기</button>` : ""}
+      </div>
+      ${SB.admin.on() ? `<p class="lt-form-msg" id="del-paper-msg" role="status"></p>` : ""}`;
     $("#copy-apa").onclick = (e) => copy(apaCite(p), e.target);
     $("#copy-link").onclick = (e) => copy(location.href.split("#")[0] + "#p" + p._i, e.target);
     $("#to-graph").onclick = () => { $("#detail").close(); setView("graph"); SB.focusNode && SB.focusNode("p:" + p._i); };
+    const del = $("#del-paper");
+    if (del) del.onclick = async () => {
+      if (!confirm(`「${p.title}」을(를) 사이트와 시트에서 지울까요?\n시트의 「휴지통」 탭으로 옮겨 두니 나중에 되살릴 수 있어요.`)) return;
+      const m = $("#del-paper-msg"); del.disabled = true; m.className = "lt-form-msg"; m.textContent = "지우는 중…";
+      const r = await SB.admin.remove("paper", paperKey(p).replace(/^paper:/, ""), p.title);
+      if (r.ok) { m.textContent = "지웠어요. 목록을 다시 불러올게요."; setTimeout(SB.reloadClean, 600); return; }
+      del.disabled = false; m.className = "lt-form-msg err"; m.textContent = r.msg;
+    };
     history.replaceState(null, "", "#p" + p._i);
     const d = $("#detail");
     if (!d.open) d.showModal();
@@ -417,6 +516,7 @@
   if (/^#(notes|n-.+)$/.test(location.hash)) initial = "notes";
   if (/^#(scholars|s-.+)$/.test(location.hash)) initial = "scholars";
   setView(VIEWS.includes(initial) ? initial : "graph");
+  renderAdmin();
 
   load().then((papers) => {
     state.papers = papers;

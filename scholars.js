@@ -50,9 +50,12 @@
     // 시트를 먼저 쓰고, 시트에 없는 항목만 저장소 파일에서 채워요.
     const got = await Promise.allSettled(sources.map(u => SB.fetchText(u).then(t => toRows(SB.parseCSV(t)))));
     if (!got.some(g => g.status === "fulfilled" && g.value.length)) throw new Error("no scholars");
+    const trash = SB.trashReady ? await SB.trashReady : new Set();
     const seen = new Set(), out = [];
     got.forEach(g => (g.status === "fulfilled" ? g.value : []).forEach(n => {
-      if (seen.has(n.id)) return; seen.add(n.id); out.push(n);
+      if (seen.has(n.id)) return; seen.add(n.id);
+      if (trash.has("scholar:" + n.id.normalize("NFC").trim().toLowerCase())) return;
+      out.push(n);
     }));
     return out;
   }
@@ -156,6 +159,7 @@
         ${papersBlock(s)}
         ${s.verify ? `<section class="nt-sec nt-verify"><h3>확인 범위</h3><p>${esc(s.verify)}</p></section>` : ""}
         ${bioSrcBlock(s)}
+        ${SB.admin && SB.admin.on() ? `<div class="sc-admin"><button type="button" class="btn danger" data-del-scholar="${esc(s.id)}">이 학자 지우기</button><p class="lt-form-msg" id="sc-del-msg" role="status"></p></div>` : ""}
         <p class="nt-back"><a href="#scholars" data-scholar-home>학자 목록으로</a></p>
       </article>`;
     markIndex();
@@ -218,7 +222,17 @@
     e.preventDefault();
     openScholar(a.hasAttribute("data-scholar-home") ? "" : a.dataset.scholar);
   });
-  $("#view-scholars").addEventListener("click", (e) => {
+  $("#view-scholars").addEventListener("click", async (e) => {
+    const del = e.target.closest("[data-del-scholar]");
+    if (del) {
+      const s = st.byId.get(del.dataset.delScholar); if (!s) return;
+      if (!confirm(`${s.name}을(를) 학자 사전에서 지울까요?\n시트의 「휴지통」 탭으로 옮겨 두니 나중에 되살릴 수 있어요.`)) return;
+      const m = $("#sc-del-msg"); del.disabled = true; m.className = "lt-form-msg"; m.textContent = "지우는 중…";
+      const r = await SB.admin.remove("scholar", s.id, s.name);
+      if (r.ok) { m.textContent = "지웠어요. 목록을 다시 불러올게요."; setTimeout(() => { history.replaceState(null, "", location.pathname + "#scholars"); location.reload(); }, 600); return; }
+      del.disabled = false; m.className = "lt-form-msg err"; m.textContent = r.msg;
+      return;
+    }
     const o = e.target.closest("[data-open]");
     if (!o) return;
     e.preventDefault();

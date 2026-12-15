@@ -9,6 +9,11 @@
  * - 비밀 문구가 한 시간에 10번 틀리면 한 시간 동안 받지 않아요.
  * - 이미 답장이 있으면 덮어쓰지 않고, 날짜를 붙여 아래에 이어 적어요.
  * - 답장 한 번에 5,000자까지. 수식으로 읽히지 않게 글자로만 적어요.
+ *
+ * 지우기 (action: "delete")
+ * - 같은 비밀 문구가 맞을 때만 논문(시트1)이나 학자(학자 사전) 한 줄을 지워요.
+ * - 지운 줄은 버리지 않고 「휴지통」 탭에 통째로 옮겨 적어요. 사이트는 휴지통에 있는 항목을 보이지 않아요.
+ * - 시트에 없고 저장소 파일에만 있는 항목도 휴지통에 적어서 사이트에서 숨겨요.
  */
 const SHEET_ID = "1MsZNxtmnGinANATFxbN5xqUlxBFsIP_agub3S_FKfzs";
 const TAB = "편지";
@@ -32,6 +37,7 @@ function doPost(e) {
       return out_({ ok: false, error: "secret" });
     }
     if (body.action === "check") return out_({ ok: true });
+    if (body.action === "delete") return remove_(body);
 
     const no = String(body.no || "").trim();
     let text = typeof body.reply === "string" ? body.reply.replace(/\r\n?/g, "\n").trim() : "";
@@ -66,6 +72,60 @@ function doPost(e) {
     }
   } catch (err) {
     return out_({ ok: false, error: "server" });
+  }
+}
+
+const TRASH = "휴지통";
+const KINDS = {
+  paper: { tab: "시트1", label: "논문", keyCol: 6, nameCol: 2 },    // F DOI, B 제목
+  scholar: { tab: "학자 사전", label: "학자", keyCol: 2, nameCol: 3 } // B 학자 ID, C 이름
+};
+function normKey_(kind, v) {
+  let s = String(v || "").normalize("NFC").trim();
+  if (kind === "paper") s = s.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
+  return s.toLowerCase();
+}
+function safe_(v) { const s = String(v == null ? "" : v); return /^[=+\-@]/.test(s) ? "'" + s : s; }
+
+function remove_(body) {
+  const kind = String(body.kind || "");
+  const cfg = KINDS[kind];
+  if (!cfg) return out_({ ok: false, error: "kind" });
+  const key = normKey_(kind, body.key);
+  if (!key || key.length > 400) return out_({ ok: false, error: "key" });
+  const byTitle = kind === "paper" && key.indexOf("t:") === 0;
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const sh = ss.getSheetByName(cfg.tab);
+    let row = -1, rec = {}, name = String(body.name || "").slice(0, 300);
+    if (sh && sh.getLastRow() >= 2) {
+      const last = sh.getLastRow(), lastCol = sh.getLastColumn();
+      const head = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
+      const col = byTitle ? cfg.nameCol : cfg.keyCol;
+      const want = byTitle ? key.slice(2) : key;
+      const vals = sh.getRange(2, col, last - 1, 1).getDisplayValues().map(r => normKey_(byTitle ? "" : kind, r[0]));
+      const idx = vals.indexOf(want);
+      if (idx >= 0) {
+        row = idx + 2;
+        const cells = sh.getRange(row, 1, 1, lastCol).getDisplayValues()[0];
+        head.forEach((h, j) => { if (h && cells[j]) rec[h] = cells[j]; });
+        name = cells[cfg.nameCol - 1] || name;
+      }
+    }
+    let tr = ss.getSheetByName(TRASH);
+    if (!tr) { tr = ss.insertSheet(TRASH); tr.appendRow(["삭제 날짜", "종류", "키", "이름·제목", "원래 탭", "원래 줄"]); }
+    const tz = Session.getScriptTimeZone() || "Asia/Seoul";
+    const today = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
+    const line = [today, cfg.label, key, name, row > 0 ? cfg.tab : "(저장소 파일에만 있음)", row > 0 ? JSON.stringify(rec) : ""];
+    const at = tr.getLastRow() + 1;
+    tr.getRange(at, 1, 1, line.length).setNumberFormat("@").setValues([line.map(safe_)]);
+    if (row > 0) sh.deleteRow(row);
+    return out_({ ok: true, kind: kind, key: key, removedFromSheet: row > 0 });
+  } finally {
+    lock.releaseLock();
   }
 }
 
