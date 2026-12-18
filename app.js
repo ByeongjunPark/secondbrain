@@ -9,7 +9,8 @@
     "연도": "year", "DOI": "doi", "축": "axes", "연구 목적": "aim",
     "이론적 배경": "theory", "설계·방법": "method", "결과": "results",
     "시사점": "implications", "스키마 확장 방안": "schema", "확인 범위": "scope",
-    "키워드": "keywords", "구분": "era", "인용 사슬": "citedFrom", "이론 갈래": "branches"
+    "키워드": "keywords", "구분": "era", "인용 사슬": "citedFrom", "이론 갈래": "branches",
+    "도식": "figure", "도식 설명": "figureNote"
   };
   const SECTIONS = [
     ["aim", "연구 목적"], ["theory", "이론적 배경"], ["method", "설계·방법"],
@@ -410,6 +411,7 @@
       ${al.missed.length ? `<p class="d-scholars">학자 사전: ${al.missed.map(s => `<a href="#s-${encodeURIComponent(s.id)}" data-scholar="${esc(s.id)}">${esc(s.name)}</a>`).join(" · ")}</p>` : ""}
       ${badges(p)}${axisLine(p)}
       ${p.keywordList.length ? `<div class="kwcloud" style="margin-top:10px">${p.concepts.map(c => `<button type="button" class="kwbtn" data-kw="${esc(c.gkey)}" title="${esc(c.kind)} 묶음: ${esc(c.group)}">${esc(c.raw)}</button>`).join("")}</div>` : ""}
+      ${SB.figureHTML ? SB.figureHTML(p.figure, p.figureNote, "체텔이 그린 도식") : ""}
       ${SECTIONS.filter(([k]) => p[k]).map(([k, label, cls]) => `
         <section class="sec${cls ? " " + cls : ""}"><h3>${label}</h3><p>${k !== "scope" && SB.termLinkify ? SB.termLinkify(esc(p[k])) : esc(p[k])}</p></section>`).join("")}
       ${lineage}${desc}
@@ -432,6 +434,7 @@
       if (r.ok) { m.textContent = "지웠어요. 목록을 다시 불러올게요."; setTimeout(SB.reloadClean, 600); return; }
       del.disabled = false; m.className = "lt-form-msg err"; m.textContent = r.msg;
     };
+    if (SB.mountFigures) SB.mountFigures($("#d-body"));
     history.replaceState(null, "", "#p" + p._i);
     const d = $("#detail");
     if (!d.open) d.showModal();

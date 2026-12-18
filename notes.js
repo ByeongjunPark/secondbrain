@@ -12,7 +12,8 @@
     "추가 날짜": "date", "노트 ID": "id", "이름": "name", "영어 이름": "en", "같은 말": "aliases",
     "한 줄 뜻": "one", "노트 본문": "body", "교육 연구 예시": "ex", "작은 데이터 예시": "data",
     "이 논문들에서는": "papers", "읽을 때 주의할 점": "caution", "관련 논문 DOI": "dois",
-    "확인 범위": "verify", "이어지는 노트": "next", "갈래": "group", "계산 방법": "calc", "언제 쓰나": "when"
+    "확인 범위": "verify", "이어지는 노트": "next", "갈래": "group", "계산 방법": "calc", "언제 쓰나": "when",
+    "도식": "figure", "도식 설명": "figureNote"
   };
   const GROUPS = ["연구 설계", "통계 검정", "효과크기·신뢰도", "측정", "모형", "학습분석·과정 분석", "메타분석·문헌고찰"];
   const st = { notes: [], byId: new Map(), re: null, aliasTo: new Map(), loaded: false, current: "", q: "" };
@@ -193,6 +194,7 @@
         ${n.en ? `<p class="nt-en">${esc(n.en)}</p>` : ""}
         ${n.one ? `<p class="nt-one">${esc(n.one)}</p>` : ""}
         <div class="nt-body">${paras(n.body, n.id)}</div>
+        ${SB.figureHTML ? SB.figureHTML(n.figure, n.figureNote, "그림으로 보면") : ""}
         ${n.ex ? `<section class="nt-sec"><h3>교육 연구에서 예를 들면</h3>${paras(n.ex, n.id)}</section>` : ""}
         ${n.data ? `<section class="nt-sec nt-data"><h3>작은 데이터로 보면</h3>${dataBlock(n.data)}</section>` : ""}
         ${n.calc ? `<section class="nt-sec nt-calc"><h3>어떻게 계산하나요</h3>${calcBlock(n.calc, n.id)}</section>` : ""}
@@ -205,6 +207,7 @@
         ${n.verify ? `<section class="nt-sec nt-verify"><h3>확인 범위</h3><p>${esc(n.verify)}</p></section>` : ""}
         <p class="nt-back"><a href="#notes" data-note-home>노트 목록으로</a></p>
       </article>`;
+    if (SB.mountFigures) SB.mountFigures(box);
     markIndex();
     if (location.hash !== "#n-" + id) history.replaceState(null, "", "#n-" + encodeURIComponent(id));
   }

@@ -669,3 +669,40 @@ a.term:hover, a.term:focus-visible { color: var(--classic); text-decoration-styl
 .admin-form { display: inline-flex; gap: 8px; margin-top: 8px; align-items: center; }
 .admin-form .lt-secret { max-width: 180px; }
 .sc-admin { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+
+/* ---------- 도식 (figure.js) ----------
+   시트의 SVG는 아래 class만 써요. 색은 사이트 변수에서 오므로 화면 색과 함께 바뀌어요.
+   상자: b(기본) bA(강조) b1 b2 b3(세 축 색) bC(본류 색) bN(채움 없음)
+   선: ln(기본) lnA(강조) ln1 ln2 ln3 lnC, dash(점선) / 화살촉: ah ahA
+   글자: t(기본) ts(작고 흐림) th(굵게) ta(강조색) t1 t2 t3 tC / 점: dot dot1 dot2 dot3
+   글자는 기본이 가운데 정렬이라 왼쪽·오른쪽 정렬일 때만 text-anchor를 적어요.
+   화살촉 marker-end="url(#a)"(흐림)·"url(#aA)"(강조)는 사이트가 넣어 주므로 defs 없이 써도 돼요. */
+.fig { margin: 22px 0 0; padding: 14px 14px 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; }
+.fig h3 { font-size: 13px; color: var(--accent); margin: 0 0 10px; letter-spacing: .04em; }
+.fig-svg svg { display: block; width: 100%; height: auto; max-height: 560px; overflow: visible; }
+.fig figcaption { margin-top: 10px; border-top: 1px dashed var(--border-2); padding-top: 8px; }
+.fig figcaption p { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: var(--muted); white-space: normal; }
+.fig-svg svg text { fill: var(--text); font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; font-size: 14px; text-anchor: middle; dominant-baseline: central; }
+.fig-svg svg .ts { fill: var(--muted); font-size: 12px; }
+.fig-svg svg .th { font-weight: 700; }
+.fig-svg svg .ta { fill: var(--accent); }
+.fig-svg svg .t1 { fill: var(--ax1); } .fig-svg svg .t2 { fill: var(--ax2); } .fig-svg svg .t3 { fill: var(--ax3); } .fig-svg svg .tC { fill: var(--classic); }
+.fig-svg svg .b { fill: var(--surface); stroke: var(--border-2); stroke-width: 1.5; }
+.fig-svg svg .bA { fill: rgba(166, 188, 255, .12); stroke: var(--accent); stroke-width: 1.5; }
+.fig-svg svg .b1 { fill: var(--ax1-bg); stroke: var(--ax1); stroke-width: 1.5; }
+.fig-svg svg .b2 { fill: var(--ax2-bg); stroke: var(--ax2); stroke-width: 1.5; }
+.fig-svg svg .b3 { fill: var(--ax3-bg); stroke: var(--ax3); stroke-width: 1.5; }
+.fig-svg svg .bC { fill: var(--classic-bg); stroke: var(--classic); stroke-width: 1.5; }
+.fig-svg svg .bN { fill: none; stroke: var(--border-2); stroke-width: 1.5; }
+.fig-svg svg .ln { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+.fig-svg svg .lnA { fill: none; stroke: var(--accent); stroke-width: 2; }
+.fig-svg svg .ln1 { fill: none; stroke: var(--ax1); stroke-width: 2; } .fig-svg svg .ln2 { fill: none; stroke: var(--ax2); stroke-width: 2; }
+.fig-svg svg .ln3 { fill: none; stroke: var(--ax3); stroke-width: 2; } .fig-svg svg .lnC { fill: none; stroke: var(--classic); stroke-width: 2; }
+.fig-svg svg .dash { stroke-dasharray: 5 4; }
+.fig-svg svg .ah { fill: var(--muted); stroke: none; } .fig-svg svg .ahA { fill: var(--accent); stroke: none; }
+.fig-svg svg .dot { fill: var(--accent); } .fig-svg svg .dot1 { fill: var(--ax1); } .fig-svg svg .dot2 { fill: var(--ax2); } .fig-svg svg .dot3 { fill: var(--ax3); }
+@media (max-width: 600px) {
+  .fig { padding: 10px 8px; }
+  .fig-svg { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .fig-svg svg { max-height: none; min-width: 460px; }
+}
