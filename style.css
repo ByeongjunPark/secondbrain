@@ -682,8 +682,13 @@ a.term:hover, a.term:focus-visible { color: var(--classic); text-decoration-styl
 .fig-svg svg { display: block; width: 100%; height: auto; max-height: 560px; overflow: visible; }
 .fig figcaption { margin-top: 10px; border-top: 1px dashed var(--border-2); padding-top: 8px; }
 .fig figcaption p { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: var(--muted); white-space: normal; }
-.fig-svg svg text { fill: var(--text); font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; font-size: 14px; text-anchor: middle; dominant-baseline: central; }
-.fig-svg svg .ts { fill: var(--muted); font-size: 12px; }
+.fig-svg svg text { fill: var(--text); font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
+/* SVG 속성(text-anchor, font-size 등)은 CSS 규칙에 지므로, 기본값은 속성이 없을 때만 줘요. */
+.fig-svg svg text:not([text-anchor]) { text-anchor: middle; }
+.fig-svg svg text:not([dominant-baseline]) { dominant-baseline: central; }
+.fig-svg svg text:not([font-size]) { font-size: 14px; }
+.fig-svg svg .ts { fill: var(--muted); }
+.fig-svg svg .ts:not([font-size]) { font-size: 12px; }
 .fig-svg svg .th { font-weight: 700; }
 .fig-svg svg .ta { fill: var(--accent); }
 .fig-svg svg .t1 { fill: var(--ax1); } .fig-svg svg .t2 { fill: var(--ax2); } .fig-svg svg .t3 { fill: var(--ax3); } .fig-svg svg .tC { fill: var(--classic); }
