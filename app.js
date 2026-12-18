@@ -10,7 +10,7 @@
     "이론적 배경": "theory", "설계·방법": "method", "결과": "results",
     "시사점": "implications", "스키마 확장 방안": "schema", "확인 범위": "scope",
     "키워드": "keywords", "구분": "era", "인용 사슬": "citedFrom", "이론 갈래": "branches",
-    "도식": "figure", "도식 설명": "figureNote"
+    "도식": "figure", "도식 설명": "figureNote", "결과 표": "resultsTable"
   };
   const SECTIONS = [
     ["aim", "연구 목적"], ["theory", "이론적 배경"], ["method", "설계·방법"],
@@ -393,6 +393,26 @@
       </article>`).join("");
   }
 
+  // 「결과 표」 칸: "|"로 시작하는 줄은 표의 행(첫 줄이 머리글), 나머지 줄은 표 아래 메모로 보여요.
+  function resultsTableHTML(text) {
+    const src = String(text || "").trim();
+    if (!src) return "";
+    let html = "", rows = [];
+    const flush = () => {
+      if (!rows.length) return;
+      const cells = rows.map(l => l.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|").map(c => c.trim()));
+      const [h, ...b] = cells;
+      html += `<div class="nt-tablewrap"><table class="nt-table rt-table"><thead><tr>${h.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${b.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      rows = [];
+    };
+    src.split(/\n/).forEach(l => {
+      if (/^\s*\|/.test(l)) rows.push(l);
+      else { flush(); if (l.trim()) html += `<p class="rt-note">${esc(l.trim())}</p>`; }
+    });
+    flush();
+    return html ? `<section class="sec rt"><h3>결과 한눈에</h3>${html}</section>` : "";
+  }
+
   // ---------- 상세 ----------
   function openDetail(p) {
     SB.detailPaper = p;
@@ -413,7 +433,7 @@
       ${p.keywordList.length ? `<div class="kwcloud" style="margin-top:10px">${p.concepts.map(c => `<button type="button" class="kwbtn" data-kw="${esc(c.gkey)}" title="${esc(c.kind)} 묶음: ${esc(c.group)}">${esc(c.raw)}</button>`).join("")}</div>` : ""}
       ${SB.figureHTML ? SB.figureHTML(p.figure, p.figureNote, "체텔이 그린 도식") : ""}
       ${SECTIONS.filter(([k]) => p[k]).map(([k, label, cls]) => `
-        <section class="sec${cls ? " " + cls : ""}"><h3>${label}</h3><p>${k !== "scope" && SB.termLinkify ? SB.termLinkify(esc(p[k])) : esc(p[k])}</p></section>`).join("")}
+        <section class="sec${cls ? " " + cls : ""}"><h3>${label}</h3><p>${k !== "scope" && SB.termLinkify ? SB.termLinkify(esc(p[k])) : esc(p[k])}</p></section>${k === "results" ? resultsTableHTML(p.resultsTable) : ""}`).join("")}
       ${lineage}${desc}
       <div class="d-actions">
         ${p.doi ? `<a class="btn primary" href="${doiUrl(p.doi)}" target="_blank" rel="noopener">원문 보기</a>` : ""}
