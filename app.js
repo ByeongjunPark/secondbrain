@@ -463,8 +463,8 @@
     fillSelect("#journal", uniq(ps.map(p => p.journal)).sort((a, b) => a.localeCompare(b)));
     fillSelect("#year", uniq(ps.map(p => p.year)).sort().reverse());
     fillSelect("#era", uniq(ps.map(p => p.eraLabel)).sort());
-    const rk = ["full", "partial", "abstract"].filter(k => ps.some(p => p.read === k));
-    const rv = [...rk, ...(ps.some(pdfPending) ? ["wait"] : [])];
+    // 반영 대기는 아직 0편이어도 늘 고를 수 있게 둬요.
+    const rv = [...["full", "partial", "abstract"].filter(k => ps.some(p => p.read === k)), "wait"];
     fillSelect("#read", rv, rv.map(k => k === "wait" ? `원문 반영 대기 (${ps.filter(pdfPending).length})` : `${READ_LABEL[k]} (${ps.filter(p => p.read === k).length})`));
     const kindOrder = { "개념": 0, "방법": 1, "맥락": 2 };
     const kws = [...SB.keywords.values()].sort((a, b) => (kindOrder[a.kind] ?? 3) - (kindOrder[b.kind] ?? 3) || b.papers.length - a.papers.length || a.label.localeCompare(b.label));
