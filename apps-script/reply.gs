@@ -357,8 +357,10 @@ function tidyPdfFolder() {
 // - 구독 논문이나 로그인·특정 페이지를 거쳐야만 받히는 PDF는 받지 않아요(그런 건 선생님이 올려 주세요).
 // - 이미 탭에 있는 논문은 건너뛰어요. 못 받은 논문은 7일 뒤에 다시 시도해요(새 공개본이 생길 수 있어서).
 // - 원문을 아직 다 읽지 않은 논문이면 상태 "대기"(아침 루틴이 원문으로 다시 씀), 이미 원문이면 "보관".
-// - 한 번에 최대 OA_PER_RUN편, 4분 안에서만 받아요. 나머지는 다음 실행 때 받아요.
-const OA_PER_RUN = 15;
+// - Apps Script는 한 번 실행에 6분까지만 돌 수 있어요. 그래서 4분 30초 동안 받을 수 있는 만큼 받고,
+//   남은 논문이 있으면 1분 뒤에 collectOaPdfsMore 로 이어서 받아요. 끝날 때까지 저절로 되풀이해요.
+const OA_PER_RUN = 200;
+const OA_TIME_MS = 270e3;
 const OA_RETRY_DAYS = 7;
 function collectOaPdfs() {
   const started = Date.now();
@@ -379,12 +381,12 @@ function collectOaPdfs() {
   (n ? tab.getRange(2, 1, n, PDF_HEAD.length).getDisplayValues() : []).forEach(r => { const d = normKey_("paper", r[1]); if (d) have[d] = true; });
   const now = Date.now(), folder = pdfFolder_();
   if (folder.getSharingAccess() !== DriveApp.Access.PRIVATE) { Logger.log("Zettel 폴더가 공유되어 있어 받지 않았어요."); return { saved: 0 }; }
-  let saved = 0, none = 0, failed = 0, checked = 0;
+  let saved = 0, none = 0, failed = 0, checked = 0, more = false;
   const lines = [];
   for (const p of papers) {
     if (!p.doi || have[p.doi]) continue;
     if (tried[p.doi] && now - tried[p.doi] < OA_RETRY_DAYS * 864e5) continue;
-    if (saved >= OA_PER_RUN || Date.now() - started > 4 * 60e3) break;
+    if (saved >= OA_PER_RUN || Date.now() - started > OA_TIME_MS) { more = true; break; }
     checked++;
     tried[p.doi] = now;
     const urls = oaPdfUrls_(p.doi);
@@ -411,8 +413,15 @@ function collectOaPdfs() {
   // 오래된 기록은 지워서 속성 크기를 작게 둬요.
   Object.keys(tried).forEach(d => { if (now - tried[d] > 60 * 864e5) delete tried[d]; });
   props.setProperty("OA_TRIED", JSON.stringify(tried));
-  Logger.log("살펴봄 " + checked + ", 저장 " + saved + ", 무료 공개본 없음 " + none + ", 받기 실패 " + failed);
-  return { checked, saved, none, failed };
+  if (more) ScriptApp.newTrigger("collectOaPdfsMore").timeBased().after(60e3).create();
+  Logger.log("살펴봄 " + checked + ", 저장 " + saved + ", 무료 공개본 없음 " + none + ", 받기 실패 " + failed + (more ? " / 남은 논문은 1분 뒤 이어서 받아요" : " / 다 살펴봤어요"));
+  return { checked, saved, none, failed, more };
+}
+
+// 이어 받기용. 한 번 쓴 이어 받기 예약은 지우고 다시 모아요.
+function collectOaPdfsMore() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === "collectOaPdfsMore").forEach(t => ScriptApp.deleteTrigger(t));
+  return collectOaPdfs();
 }
 
 // OpenAlex에서 그 DOI의 무료 공개 PDF 주소들을 찾아요. 가장 좋은 공개본을 먼저 둬요.
