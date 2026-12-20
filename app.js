@@ -269,7 +269,7 @@
     too_big: `PDF가 너무 커요. ${PDF_MAX_MB}MB 이하로 올려 주세요.`,
     not_pdf: "PDF 파일이 아닌 것 같아요.",
     not_found: "시트에서 이 논문을 찾지 못했어요. 시트에 있는 논문만 올릴 수 있어요.",
-    folder_shared: "Drive의 「체텔 원문 PDF」 폴더가 공유되어 있어 받지 않았어요. 폴더 공유를 끈 뒤 다시 올려 주세요.",
+    folder_shared: "Drive의 「Zettel」 폴더가 공유되어 있어 받지 않았어요. 폴더 공유를 끈 뒤 다시 올려 주세요.",
     key: "논문 정보가 이상해요. 새로 고친 뒤 다시 해 주세요.",
     server: "올리지 못했어요. 잠시 뒤에 다시 해 주세요."
   };
@@ -327,7 +327,7 @@
           <label class="pdf-pick"><input type="file" accept="application/pdf,.pdf" aria-label="원문 PDF 고르기"><span class="pdf-name">PDF 고르기</span></label>
           <button type="submit" class="btn primary">원문 PDF 올리기</button>
           <p class="lt-form-msg" role="status"></p>
-          <p class="pdf-note">${PDF_MAX_MB}MB까지. 선생님 Google Drive의 비공개 폴더에만 저장되고, 사이트에는 올라가지 않아요.</p>
+          <p class="pdf-note">${PDF_MAX_MB}MB까지. 선생님 Google Drive의 비공개 「Zettel」 폴더에 APA 파일명으로 저장되고, 사이트에는 올라가지 않아요.</p>
         </form>`
       : `<p class="pdf-note">원문 PDF는 페이지 맨 아래 「관리 잠금 풀기」로 잠금을 푼 뒤 여기서 올릴 수 있어요.</p>`;
     return `<section class="sec pdfup"><h3>원문 PDF ${tag}</h3>${body}${form}</section>`;

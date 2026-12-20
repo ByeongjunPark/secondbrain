@@ -17,8 +17,9 @@
  *
  * 원문 PDF 올리기 (action: "upload")
  * - 같은 비밀 문구가 맞을 때만 받아요. 시트1에 있는 논문(DOI, 없으면 제목)의 PDF만 받아요.
- * - 파일은 이 스크립트를 배포한 계정의 Google Drive 「체텔 원문 PDF」 폴더에 저장해요.
- *   폴더와 파일 모두 비공개로 두고, 공유 설정을 바꾸지 않아요. 폴더가 공유된 상태면 받지 않아요.
+ * - 파일은 선생님 Google Drive의 「Zettel」 폴더(PDF_FOLDER_ID)에 APA 참고문헌 꼴 이름으로 저장해요.
+ *   공유 설정을 바꾸지 않아요. 폴더가 공유된 상태면 받지 않아요.
+ * - tidyPdfFolder: Zettel 폴더에 직접 넣은 PDF도 논문을 찾아 APA 이름으로 바꾸고 「원문 PDF」 탭에 적어요.
  * - 15MB까지, 파일 앞머리가 %PDF- 인 것만 받아요.
  * - 「원문 PDF」 탭에 한 줄(올린 날짜, DOI, 제목, 파일 ID, 크기, 상태 "대기")을 적어요.
  *   다음 날 아침 루틴이 이 줄을 보고 원문을 읽어 요약을 고친 뒤 상태를 "반영함"으로 바꿔요.
@@ -140,25 +141,87 @@ function remove_(body) {
 }
 
 const PDF_TAB = "원문 PDF";
-const PDF_FOLDER_NAME = "체텔 원문 PDF";
+const PDF_HEAD = ["올린 날짜", "DOI", "제목", "파일 ID", "크기(KB)", "상태", "반영 날짜", "메모"];
+// 원문 PDF를 모으는 폴더: 선생님 Drive의 「Zettel」 폴더(2026-12-20 지정). 비공개로 두세요.
+const PDF_FOLDER_ID = "14sIpq5BNt1p5CWDtZBxsY2T5LR64_w2D";
 const PDF_MAX = 15 * 1024 * 1024; // 15MB
 
-// 처음 한 번 편집기에서 실행해요. Drive 권한 승인 창이 뜨고, 비공개 폴더를 만들어 그 상태를 로그에 남겨요.
+// 처음 한 번 편집기에서 실행해요. Drive 권한 승인 창이 뜨고, 폴더 공유 상태를 로그에 남겨요.
 function setupPdfFolder() {
   const f = pdfFolder_();
   Logger.log("폴더: " + f.getName() + " / 공유 상태: " + f.getSharingAccess() + " (PRIVATE 이어야 해요)");
 }
 
 function pdfFolder_() {
-  const props = PropertiesService.getScriptProperties();
-  const id = props.getProperty("PDF_FOLDER_ID");
-  if (id) {
-    try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (_) {}
+  return DriveApp.getFolderById(PDF_FOLDER_ID);
+}
+
+// 시트1의 한 줄로 APA 7판 참고문헌 꼴의 파일 이름을 만들어요: 저자 (연도). 제목. 저널.pdf
+function apaName_(row) {
+  const authors = String(row.authors || "").trim().replace(/[,;\s]+$/, "");
+  const year = String(row.year || "").replace(/\.0$/, "").trim() || "n.d.";
+  const title = String(row.title || "").trim().replace(/[.\s]+$/, "");
+  const journal = String(row.journal || "").trim().replace(/[.\s]+$/, "");
+  let name = (authors ? authors + " " : "") + "(" + year + "). " + title + (journal ? (/[?!]$/.test(title) ? " " : ". ") + journal : "");
+  name = name.replace(/[\/\\]/g, "-").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim();
+  if (name.length > 230) name = name.slice(0, 229).trim() + "…";
+  return name + ".pdf";
+}
+
+// 시트1 전체를 읽어 DOI·제목으로 찾을 수 있게 해요.
+function papers_(ss) {
+  const sh = ss.getSheetByName(KINDS.paper.tab);
+  const last = sh.getLastRow(), lastCol = sh.getLastColumn();
+  if (last < 2) return [];
+  const head = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(h => String(h).trim());
+  const col = (n) => head.indexOf(n);
+  const c = { title: col("제목"), authors: col("저자"), journal: col("저널"), year: col("연도"), doi: col("DOI") };
+  return sh.getRange(2, 1, last - 1, lastCol).getDisplayValues().map(r => ({
+    title: r[c.title] || "", authors: c.authors >= 0 ? r[c.authors] : "", journal: c.journal >= 0 ? r[c.journal] : "",
+    year: c.year >= 0 ? r[c.year] : "", doi: normKey_("paper", r[c.doi]),
+    titleKey: String(r[c.title] || "").normalize("NFC").trim().toLowerCase()
+  })).filter(p => p.title);
+}
+const squash_ = (s) => String(s || "").normalize("NFC").toLowerCase().replace(/[^0-9a-z가-힣]+/g, "");
+
+// 이름 없는 PDF가 어느 논문인지 파일 이름으로 짐작해요. 확실할 때만 짝지어요.
+function matchByName_(fileName, papers) {
+  const f = squash_(fileName.replace(/\.pdf$/i, ""));
+  if (!f) return null;
+  const hits = papers.filter(p => {
+    if (p.doi) {
+      const suffix = squash_(p.doi.split("/").slice(1).join("/"));
+      if (suffix.length >= 6 && f.indexOf(suffix) >= 0) return true;
+    }
+    const t = squash_(p.title);
+    if (t.length >= 12 && f.indexOf(t.slice(0, Math.min(t.length, 40))) >= 0) return true;
+    if (squash_(apaName_(p).replace(/\.pdf$/, "")) === f) return true;
+    // 국내 논문: 앞 두 저자의 이름이 모두 파일 이름에 있으면(예: 03.김준서,권혜성,임철일.pdf)
+    const names = String(p.authors || "").split(/[,;&]/).map(x => x.trim()).filter(x => /^[가-힣]{2,4}$/.test(x));
+    if (names.length >= 2 && f.indexOf(squash_(names[0])) >= 0 && f.indexOf(squash_(names[1])) >= 0) return true;
+    return false;
+  });
+  return hits.length === 1 ? hits[0] : null;
+}
+
+function pdfTab_(ss) {
+  let tab = ss.getSheetByName(PDF_TAB);
+  if (!tab) { tab = ss.insertSheet(PDF_TAB); tab.appendRow(PDF_HEAD); }
+  return tab;
+}
+function today_() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "Asia/Seoul", "yyyy-MM-dd");
+}
+// 같은 폴더에 같은 이름이 있으면 " (2)"를 붙여요.
+function uniqueName_(folder, name, selfId) {
+  let n = name, i = 2;
+  while (true) {
+    const it = folder.getFilesByName(n);
+    let clash = false;
+    while (it.hasNext()) { if (it.next().getId() !== selfId) { clash = true; break; } }
+    if (!clash) return n;
+    n = name.replace(/\.pdf$/, "") + " (" + (i++) + ").pdf";
   }
-  const f = DriveApp.createFolder(PDF_FOLDER_NAME);
-  f.setDescription("체텔의 머릿속: 초록만 읽은 논문의 원문 PDF. 비공개로 두세요.");
-  props.setProperty("PDF_FOLDER_ID", f.getId());
-  return f;
 }
 
 function upload_(body) {
@@ -178,36 +241,102 @@ function upload_(body) {
   lock.waitLock(20000);
   try {
     const ss = SpreadsheetApp.openById(SHEET_ID);
-    const sh = ss.getSheetByName(KINDS.paper.tab);
-    const last = sh.getLastRow();
-    if (last < 2) return out_({ ok: false, error: "not_found" });
-    const dois = sh.getRange(2, KINDS.paper.keyCol, last - 1, 1).getDisplayValues().map(r => normKey_("paper", r[0]));
-    const titles = sh.getRange(2, KINDS.paper.nameCol, last - 1, 1).getDisplayValues().map(r => String(r[0]).normalize("NFC").trim().toLowerCase());
-    let idx = doi ? dois.indexOf(doi) : -1;
-    if (idx < 0 && title) idx = titles.indexOf(title.toLowerCase());
-    if (idx < 0) return out_({ ok: false, error: "not_found" });
-    const paperDoi = dois[idx];
-    const paperTitle = sh.getRange(idx + 2, KINDS.paper.nameCol).getDisplayValue();
+    const papers = papers_(ss);
+    let paper = doi ? papers.find(p => p.doi === doi) : null;
+    if (!paper && title) paper = papers.find(p => p.titleKey === title.toLowerCase());
+    if (!paper) return out_({ ok: false, error: "not_found" });
 
     const folder = pdfFolder_();
     if (folder.getSharingAccess() !== DriveApp.Access.PRIVATE) return out_({ ok: false, error: "folder_shared" });
-    const base = (paperDoi || paperTitle).replace(/[^0-9A-Za-z가-힣._-]+/g, "_").slice(0, 120) || "paper";
-    const file = folder.createFile(Utilities.newBlob(bytes, "application/pdf", base + ".pdf"));
+    const file = folder.createFile(Utilities.newBlob(bytes, "application/pdf", uniqueName_(folder, apaName_(paper), "")));
     if (file.getSharingAccess() !== DriveApp.Access.PRIVATE) {
       file.setTrashed(true);
       return out_({ ok: false, error: "folder_shared" });
     }
-
-    let tab = ss.getSheetByName(PDF_TAB);
-    if (!tab) { tab = ss.insertSheet(PDF_TAB); tab.appendRow(["올린 날짜", "DOI", "제목", "파일 ID", "크기(KB)", "상태", "반영 날짜", "메모"]); }
-    const tz = Session.getScriptTimeZone() || "Asia/Seoul";
-    const today = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
-    const line = [today, paperDoi, paperTitle, file.getId(), String(Math.round(bytes.length / 1024)), "대기", "", ""];
+    const today = today_();
+    const tab = pdfTab_(ss);
+    const line = [today, paper.doi, paper.title, file.getId(), String(Math.round(bytes.length / 1024)), "대기", "", ""];
     tab.getRange(tab.getLastRow() + 1, 1, 1, line.length).setNumberFormat("@").setValues([line.map(safe_)]);
-    return out_({ ok: true, date: today, doi: paperDoi, kb: Math.round(bytes.length / 1024) });
+    return out_({ ok: true, date: today, doi: paper.doi, kb: Math.round(bytes.length / 1024) });
   } finally {
     lock.releaseLock();
   }
+}
+
+// 「Zettel」 폴더 정리. 편집기에서 한 번 실행하고, 원하면 installTidyTrigger 로 한 시간마다 돌게 해요.
+// 1) 「원문 PDF」 탭에 적힌 파일이 다른 폴더(예전 「체텔 원문 PDF」)에 있으면 Zettel로 옮겨요.
+// 2) 탭에 DOI가 적힌 파일은 이름을 APA 꼴로 맞춰요.
+// 3) 선생님이 Zettel에 직접 넣은 PDF 가운데 탭에 없는 것은, 파일 이름으로 논문을 찾아 APA 이름으로 바꾸고 탭에 적어요.
+//    원문을 아직 다 읽지 않은 논문이면 상태 "대기"(다음 날 아침 루틴이 원문으로 다시 씀), 이미 원문이면 "보관".
+//    파일 이름만으로 못 찾으면 상태 "논문 확인 필요"로 적어 두고, 아침 루틴이 PDF 첫 장을 읽어 DOI를 채워요.
+function tidyPdfFolder() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const folder = pdfFolder_();
+    const papers = papers_(ss);
+    const readCol = (() => {
+      const sh = ss.getSheetByName(KINDS.paper.tab);
+      const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+      const iV = head.indexOf("읽은 범위"), iF = head.indexOf("DOI");
+      const m = {};
+      if (iV >= 0 && sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getDisplayValues()
+        .forEach(r => { m[normKey_("paper", r[iF])] = String(r[iV] || ""); });
+      return m;
+    })();
+    const tab = pdfTab_(ss);
+    const n = Math.max(tab.getLastRow() - 1, 0);
+    const rows = n ? tab.getRange(2, 1, n, PDF_HEAD.length).getDisplayValues() : [];
+    const known = {};
+    let moved = 0, renamed = 0, added = 0, unknown = 0;
+
+    rows.forEach((r, i) => {
+      const id = String(r[3] || "").trim(); if (!id) return;
+      known[id] = true;
+      let file; try { file = DriveApp.getFileById(id); } catch (_) { return; }
+      if (file.isTrashed()) return;
+      const parents = file.getParents();
+      let inZettel = false; while (parents.hasNext()) if (parents.next().getId() === PDF_FOLDER_ID) inZettel = true;
+      if (!inZettel) { file.moveTo(folder); moved++; }
+      const doi = normKey_("paper", r[1]);
+      const paper = doi ? papers.find(p => p.doi === doi) : papers.find(p => p.titleKey === String(r[2] || "").normalize("NFC").trim().toLowerCase());
+      if (paper) {
+        const want = apaName_(paper);
+        if (file.getName() !== want && file.getName().replace(/ \(\d+\)\.pdf$/, ".pdf") !== want) { file.setName(uniqueName_(folder, want, id)); renamed++; }
+      }
+    });
+
+    const today = today_();
+    const it = folder.getFilesByType("application/pdf");
+    const fresh = [];
+    while (it.hasNext()) {
+      const file = it.next();
+      if (known[file.getId()]) continue;
+      const paper = matchByName_(file.getName(), papers);
+      if (paper) {
+        file.setName(uniqueName_(folder, apaName_(paper), file.getId()));
+        const done = /원문/.test(readCol[paper.doi] || "") && !/일부/.test(readCol[paper.doi] || "");
+        fresh.push([today, paper.doi, paper.title, file.getId(), String(Math.round(file.getSize() / 1024)), done ? "보관" : "대기", "", "Zettel 폴더에 직접 넣은 파일"]);
+        added++;
+      } else {
+        fresh.push([today, "", "", file.getId(), String(Math.round(file.getSize() / 1024)), "논문 확인 필요", "", "원래 파일 이름: " + file.getName()]);
+        unknown++;
+      }
+    }
+    if (fresh.length) tab.getRange(tab.getLastRow() + 1, 1, fresh.length, PDF_HEAD.length).setNumberFormat("@").setValues(fresh.map(l => l.map(safe_)));
+    Logger.log("옮김 " + moved + ", 이름 바꿈 " + renamed + ", 새로 적음 " + added + ", 논문 확인 필요 " + unknown);
+    return { moved, renamed, added, unknown };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 한 시간마다 tidyPdfFolder 를 돌려요. 한 번만 실행하면 돼요(두 번 실행해도 하나만 남겨요).
+function installTidyTrigger() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === "tidyPdfFolder").forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("tidyPdfFolder").timeBased().everyHours(1).create();
+  Logger.log("한 시간마다 Zettel 폴더를 정리해요.");
 }
 
 function doGet() {
