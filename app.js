@@ -10,7 +10,7 @@
     "이론적 배경": "theory", "설계·방법": "method", "결과": "results",
     "시사점": "implications", "스키마 확장 방안": "schema", "확인 범위": "scope",
     "키워드": "keywords", "구분": "era", "인용 사슬": "citedFrom", "이론 갈래": "branches",
-    "도식": "figure", "도식 설명": "figureNote", "결과 표": "resultsTable"
+    "도식": "figure", "도식 설명": "figureNote", "결과 표": "resultsTable", "읽은 범위": "readScope"
   };
   const SECTIONS = [
     ["aim", "연구 목적"], ["theory", "이론적 배경"], ["method", "설계·방법"],
@@ -19,7 +19,7 @@
   ];
 
   const $ = (s) => document.querySelector(s);
-  const state = { papers: [], q: "", axes: new Set(), branches: new Set(), axis: "", journal: "", year: "", era: "", kw: "", sort: "date-desc" };
+  const state = { papers: [], q: "", axes: new Set(), branches: new Set(), axis: "", journal: "", year: "", era: "", kw: "", read: "", sort: "date-desc" };
   const SB = window.SB = { state, AXES, listeners: [], keywords: new Map() };
 
   // ---------- CSV ----------
@@ -72,6 +72,7 @@
       p.isMain = /본류|고전|classic|foundational/i.test(p.era || "");
       p.isDomestic = /국내/.test(p.era || "") || /[가-힣]/.test(p.journal || "");
       p.eraLabel = p.isMain ? "본류" : (p.era ? p.era : "최신");
+      p.read = readKind(p.readScope);
       p.citedFromDois = uniq((String(p.citedFrom || "").match(/10\.\d{4,9}\/[^\s,;)\]]+/g) || []).map(normDoi));
       p.lineageNote = /[가-힣A-Za-z]{2,}/.test(String(p.citedFrom || "").replace(/(https?:\/\/(dx\.)?doi\.org\/)?10\.\d{4,9}\/[^\s,;)\]]+/g, "")) ? p.citedFrom : "";
       p.firstAuthor = String(p.authors || "").split(/[,;]/)[0].trim().toLowerCase();
@@ -163,13 +164,14 @@
     const got = await Promise.allSettled(sources.map(u => fetchText(u).then(t => rowsToRecords(parseCSV(t)))));
     if (!got.some(g => g.status === "fulfilled")) throw got[0] ? got[0].reason : new Error("no source");
     const trash = await SB.trashReady;
+    const pdfs = await SB.pdfReady;
     const seen = new Set(), merged = [];
     got.forEach(g => (g.status === "fulfilled" ? g.value : []).forEach(r => {
       if (!r.title) return;
       if (trash.has(paperKey(r))) return;
       const id = (normDoi(r.doi) || r.title).toLowerCase();
       if (seen.has(id)) return;
-      seen.add(id); merged.push(r);
+      seen.add(id); r.pdf = pdfs.get(paperKey(r)) || null; merged.push(r);
     }));
     await conceptsReady;
     return toPapers(merged);
@@ -206,6 +208,123 @@
   }
   SB.trashReady = loadTrash();
   SB.paperKey = paperKey;
+
+  // ---------- 읽은 범위와 원문 PDF ----------
+  // 시트1 「읽은 범위」: 원문 / 일부 원문 / 초록만. 비어 있으면 표식을 달지 않아요.
+  // 「원문 PDF」 탭: 사이트에서 올린 원문 PDF 기록. 상태가 "대기"면 다음 날 아침 루틴이 원문 기준으로 다시 써요.
+  function readKind(v) {
+    const s = String(v || "").replace(/\s+/g, "");
+    if (!s) return "";
+    if (/초록/.test(s)) return "abstract";
+    if (/일부|부분/.test(s)) return "partial";
+    if (/원문|전문/.test(s)) return "full";
+    return "";
+  }
+  SB.readKind = readKind;
+  const READ_LABEL = { full: "원문 읽음", partial: "일부만 읽음", abstract: "초록만 읽음" };
+  async function loadPdfs() {
+    const map = new Map();
+    if (!(CFG.SHEET_ID && CFG.PDF_GID)) return map;
+    try {
+      const rows = parseCSV(await fetchText(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/gviz/tq?tqx=out:csv&headers=1&gid=${encodeURIComponent(CFG.PDF_GID)}`));
+      const h = (rows[0] || []).map(x => x.trim().normalize("NFC"));
+      const iDate = h.indexOf("올린 날짜"), iDoi = h.indexOf("DOI"), iTitle = h.indexOf("제목"), iState = h.indexOf("상태"), iDone = h.indexOf("반영 날짜"), iMemo = h.indexOf("메모");
+      if (iDoi < 0) return map;
+      // 같은 논문을 여러 번 올리면 마지막 줄을 써요.
+      rows.slice(1).forEach(r => {
+        const key = paperKey({ doi: r[iDoi], title: iTitle >= 0 ? r[iTitle] : "" });
+        if (key === "paper:t:") return;
+        map.set(key, { date: (r[iDate] || "").trim(), status: (iState >= 0 ? r[iState] : "").trim(), done: (iDone >= 0 ? r[iDone] : "").trim(), memo: (iMemo >= 0 ? r[iMemo] : "").trim() });
+      });
+    } catch (_) {}
+    return map;
+  }
+  SB.pdfReady = loadPdfs();
+  const PDF_MAX_MB = 15;
+  const UP_ERR = {
+    secret: "비밀 문구가 맞지 않아요. 아래 관리 잠금을 다시 풀어 주세요.",
+    locked: "비밀 문구가 여러 번 틀려서 한 시간 동안 잠겨 있어요.",
+    no_secret: "답장 창구에 비밀 문구가 아직 설정되지 않았어요.",
+    no: "답장 창구 스크립트를 새 버전으로 배포해야 PDF를 받을 수 있어요.",
+    empty: "파일이 비어 있어요.",
+    too_big: `PDF가 너무 커요. ${PDF_MAX_MB}MB 이하로 올려 주세요.`,
+    not_pdf: "PDF 파일이 아닌 것 같아요.",
+    not_found: "시트에서 이 논문을 찾지 못했어요. 시트에 있는 논문만 올릴 수 있어요.",
+    folder_shared: "Drive의 「체텔 원문 PDF」 폴더가 공유되어 있어 받지 않았어요. 폴더 공유를 끈 뒤 다시 올려 주세요.",
+    key: "논문 정보가 이상해요. 새로 고친 뒤 다시 해 주세요.",
+    server: "올리지 못했어요. 잠시 뒤에 다시 해 주세요."
+  };
+  function readFileB64(file) {
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(String(fr.result || "").replace(/^data:[^,]*,/, ""));
+      fr.onerror = () => rej(fr.error);
+      fr.readAsDataURL(file);
+    });
+  }
+  async function uploadPdf(p, file) {
+    const secret = ls.get(SECRET_KEY);
+    if (!secret) return { ok: false, msg: UP_ERR.secret };
+    if (!file) return { ok: false, msg: "PDF 파일을 골라 주세요." };
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return { ok: false, msg: UP_ERR.not_pdf };
+    if (file.size > PDF_MAX_MB * 1024 * 1024) return { ok: false, msg: UP_ERR.too_big };
+    let data;
+    try { data = await readFileB64(file); } catch (_) { return { ok: false, msg: "파일을 읽지 못했어요." }; }
+    const r = await post({ secret, action: "upload", doi: p.doi || "", title: p.doi ? "" : p.title, data });
+    if (r && r.ok) return { ok: true, date: r.date };
+    const err = (r && r.error) || "server";
+    if (err === "secret" || err === "locked") { ls.set(SECRET_KEY, ""); renderAdmin(); }
+    return { ok: false, msg: UP_ERR[err] || UP_ERR.server };
+  }
+  function pdfPending(p) { return !!(p.pdf && /대기/.test(p.pdf.status) && p.read !== "full"); }
+  function readBadge(p) {
+    if (pdfPending(p)) return `<span class="badge rs rs-wait" title="원문 PDF를 받았고, 다음 날 아침 원문 기준으로 다시 써요">원문 반영 대기</span>`;
+    if (p.read === "abstract" || p.read === "partial") return `<span class="badge rs rs-${p.read}" title="체텔이 이 논문을 어디까지 읽었는지">${READ_LABEL[p.read]}</span>`;
+    return "";
+  }
+  function pdfSectionHTML(p) {
+    const label = p.read ? READ_LABEL[p.read] : "";
+    const tag = p.read ? `<span class="badge rs rs-${p.read}">${label}</span>` : "";
+    if (p.read === "full") return "";
+    if (!p.read && !p.pdf) return "";
+    let body = "";
+    if (pdfPending(p)) {
+      body = `<p>${esc(p.pdf.date || "")}에 원문 PDF를 받았어요. 다음 날 아침 체텔이 원문을 읽고 요약, 도식, 결과 표, 키워드를 원문 기준으로 다시 써요.</p>`;
+    } else if (p.pdf && /못/.test(p.pdf.status)) {
+      body = `<p>올린 PDF를 읽지 못했어요${p.pdf.memo ? `: ${esc(p.pdf.memo)}` : ""}. 다른 파일로 다시 올려 주세요.</p>`;
+    } else {
+      body = p.read === "abstract"
+        ? `<p>이 요약은 원문이 아니라 초록과 서지만 보고 썼어요. 원문 PDF를 올려 주시면 다음 날 아침 원문 기준으로 다시 써요.</p>`
+        : `<p>원문의 일부만 읽고 쓴 요약이에요. 원문 PDF를 올려 주시면 다음 날 아침 원문 기준으로 다시 써요.</p>`;
+    }
+    const form = SB.admin.on()
+      ? `<form class="pdf-form" novalidate>
+          <label class="pdf-pick"><input type="file" accept="application/pdf,.pdf" aria-label="원문 PDF 고르기"><span class="pdf-name">PDF 고르기</span></label>
+          <button type="submit" class="btn primary">${pdfPending(p) ? "다른 PDF로 다시 올리기" : "원문 PDF 올리기"}</button>
+          <p class="lt-form-msg" role="status"></p>
+          <p class="pdf-note">${PDF_MAX_MB}MB까지. 선생님 Google Drive의 비공개 폴더에만 저장되고, 사이트에는 올라가지 않아요.</p>
+        </form>`
+      : `<p class="pdf-note">원문 PDF는 페이지 맨 아래 「관리 잠금 풀기」로 잠금을 푼 뒤 여기서 올릴 수 있어요.</p>`;
+    return `<section class="sec pdfup"><h3>원문 PDF ${tag}</h3>${body}${form}</section>`;
+  }
+  function bindPdfForm(p) {
+    const f = $("#d-body .pdf-form"); if (!f) return;
+    const input = f.querySelector('input[type="file"]'), name = f.querySelector(".pdf-name"), msg = f.querySelector(".lt-form-msg"), btn = f.querySelector('button[type="submit"]');
+    input.addEventListener("change", () => { name.textContent = input.files[0] ? input.files[0].name : "PDF 고르기"; });
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      btn.disabled = true; msg.className = "lt-form-msg"; msg.textContent = "올리는 중… 큰 파일은 몇십 초 걸려요.";
+      const r = await uploadPdf(p, input.files[0]);
+      if (r.ok) {
+        p.pdf = { date: r.date || "", status: "대기", done: "", memo: "" };
+        render();
+        const y = $("#detail").scrollTop; openDetail(p); $("#detail").scrollTop = y;
+        const m2 = $("#d-body .pdfup .lt-form-msg"); if (m2) { m2.className = "lt-form-msg ok"; m2.textContent = "받았어요. 다음 날 아침 원문 기준으로 다시 쓸게요."; }
+        return;
+      }
+      btn.disabled = false; msg.className = "lt-form-msg err"; msg.textContent = r.msg;
+    });
+  }
   const DEL_ERR = {
     secret: "비밀 문구가 맞지 않아요. 이 기기에 저장된 문구를 지웠으니 아래에서 잠금을 다시 풀어 주세요.",
     locked: "비밀 문구가 여러 번 틀려서 한 시간 동안 잠겨 있어요.",
@@ -318,7 +437,7 @@
   const branchBadge = (b) => `<span class="badge br" style="--c:${branchColor(b)}">${esc(b)}</span>`;
   const doiUrl = (d) => "https://doi.org/" + d.split("/").map(encodeURIComponent).join("/").replace(/%2F/g, "/");
   function badges(p) {
-    return `<div class="badges">${p.isMain ? '<span class="badge classic">본류</span>' : ""}${p.branchList.map(branchBadge).join("")}</div>`;
+    return `<div class="badges">${p.isMain ? '<span class="badge classic">본류</span>' : ""}${p.branchList.map(branchBadge).join("")}${readBadge(p)}</div>`;
   }
   function axisLine(p) {
     return p.axisList.length ? `<div class="axisline"><span>선생님의 축</span>${p.axisList.map(a => `<i class="${axisClass(a)}">${esc(a)}</i>`).join("")}</div>` : "";
@@ -343,6 +462,9 @@
     fillSelect("#journal", uniq(ps.map(p => p.journal)).sort((a, b) => a.localeCompare(b)));
     fillSelect("#year", uniq(ps.map(p => p.year)).sort().reverse());
     fillSelect("#era", uniq(ps.map(p => p.eraLabel)).sort());
+    const rk = ["full", "partial", "abstract"].filter(k => ps.some(p => p.read === k));
+    const rv = [...rk, ...(ps.some(pdfPending) ? ["wait"] : [])];
+    fillSelect("#read", rv, rv.map(k => k === "wait" ? `원문 반영 대기 (${ps.filter(pdfPending).length})` : `${READ_LABEL[k]} (${ps.filter(p => p.read === k).length})`));
     const kindOrder = { "개념": 0, "방법": 1, "맥락": 2 };
     const kws = [...SB.keywords.values()].sort((a, b) => (kindOrder[a.kind] ?? 3) - (kindOrder[b.kind] ?? 3) || b.papers.length - a.papers.length || a.label.localeCompare(b.label));
     fillSelect("#kw", kws.map(k => k.key), kws.map(k => `${k.kind !== "개념" ? k.kind + " · " : ""}${k.label} (${k.papers.length})`));
@@ -356,6 +478,7 @@
       (!state.journal || p.journal === state.journal) &&
       (!state.year || p.year === state.year) &&
       (!state.era || p.eraLabel === state.era) &&
+      (!state.read || (state.read === "wait" ? pdfPending(p) : p.read === state.read)) &&
       (!state.kw || p.allGroupKeys.includes(state.kw)));
     const by = {
       "date-desc": (a, b) => (b.date || "").localeCompare(a.date || "") || b._i - a._i,
@@ -434,6 +557,7 @@
       ${SB.figureHTML ? SB.figureHTML(p.figure, p.figureNote, "체텔이 그린 도식") : ""}
       ${SECTIONS.filter(([k]) => p[k]).map(([k, label, cls]) => `
         <section class="sec${cls ? " " + cls : ""}"><h3>${label}</h3><p>${k !== "scope" && SB.termLinkify ? SB.termLinkify(esc(p[k])) : esc(p[k])}</p></section>${k === "results" ? resultsTableHTML(p.resultsTable) : ""}`).join("")}
+      ${pdfSectionHTML(p)}
       ${lineage}${desc}
       <div class="d-actions">
         ${p.doi ? `<a class="btn primary" href="${doiUrl(p.doi)}" target="_blank" rel="noopener">원문 보기</a>` : ""}
@@ -454,6 +578,7 @@
       if (r.ok) { m.textContent = "지웠어요. 목록을 다시 불러올게요."; setTimeout(SB.reloadClean, 600); return; }
       del.disabled = false; m.className = "lt-form-msg err"; m.textContent = r.msg;
     };
+    bindPdfForm(p);
     if (SB.mountFigures) SB.mountFigures($("#d-body"));
     history.replaceState(null, "", "#p" + p._i);
     const d = $("#detail");
@@ -499,11 +624,11 @@
     const a = b.dataset.branch; state.branches.has(a) ? state.branches.delete(a) : state.branches.add(a);
     b.setAttribute("aria-pressed", state.branches.has(a)); render();
   });
-  [["#journal", "journal"], ["#year", "year"], ["#era", "era"], ["#kw", "kw"], ["#axis", "axis"], ["#sort", "sort"]].forEach(([s, k]) =>
+  [["#journal", "journal"], ["#year", "year"], ["#era", "era"], ["#read", "read"], ["#kw", "kw"], ["#axis", "axis"], ["#sort", "sort"]].forEach(([s, k]) =>
     $(s).addEventListener("change", (e) => { state[k] = e.target.value; render(); }));
   $("#reset").addEventListener("click", () => {
-    Object.assign(state, { q: "", journal: "", year: "", era: "", kw: "", axis: "", sort: "date-desc" }); state.branches.clear();
-    $("#q").value = ""; ["#journal", "#year", "#era", "#kw", "#axis"].forEach(s => $(s).value = ""); $("#sort").value = "date-desc";
+    Object.assign(state, { q: "", journal: "", year: "", era: "", read: "", kw: "", axis: "", sort: "date-desc" }); state.branches.clear();
+    $("#q").value = ""; ["#journal", "#year", "#era", "#read", "#kw", "#axis"].forEach(s => $(s).value = ""); $("#sort").value = "date-desc";
     buildControls(); render();
   });
   $("#list").addEventListener("click", (e) => {

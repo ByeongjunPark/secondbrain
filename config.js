@@ -26,6 +26,8 @@ window.SECOND_BRAIN_CONFIG = {
   CONCEPTS_FALLBACK_CSV: "data/concepts.csv",
   // 지운 논문·학자를 옮겨 두는 탭(「휴지통」). 여기 있는 항목은 사이트에 보이지 않아요.
   TRASH_GID: "1497020109",
+  // 사이트에서 올린 원문 PDF 기록(「원문 PDF」 탭). 파일은 Drive 비공개 폴더에 있고, 여기엔 어느 논문의 PDF인지만 적혀요.
+  PDF_GID: "1135829737",
   TITLE: "체텔의 머릿속",
   AXES: ["피드백 리터러시", "페이딩 설계", "학습자 주체성·SRL"]
 };
