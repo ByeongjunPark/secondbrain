@@ -158,15 +158,34 @@ function pdfFolder_() {
 }
 
 // 시트1의 한 줄로 APA 7판 참고문헌 꼴의 파일 이름을 만들어요: 저자 (연도). 제목. 저널.pdf
+// Drive는 긴 이름도 끝까지 저장하지만, 컴퓨터로 내려받거나 동기화하면 맥·윈도우·리눅스가
+// 파일 이름을 255바이트(한글은 한 글자 3바이트)까지만 받아요. 그래서 240바이트를 넘으면
+// 1) 저자를 첫 저자 + "외"(국문)/"et al."(영문)로 줄이고, 2) 그래도 길면 제목 끝을 "…"로 줄여요. 연도와 저널은 늘 남겨요.
+const NAME_MAX_BYTES = 240;
+function utf8Len_(s) { return Utilities.newBlob(s).getBytes().length; }
 function apaName_(row) {
-  const authors = String(row.authors || "").trim().replace(/[,;\s]+$/, "");
-  const year = String(row.year || "").replace(/\.0$/, "").trim() || "n.d.";
-  const title = String(row.title || "").trim().replace(/[.\s]+$/, "");
-  const journal = String(row.journal || "").trim().replace(/[.\s]+$/, "");
-  let name = (authors ? authors + " " : "") + "(" + year + "). " + title + (journal ? (/[?!]$/.test(title) ? " " : ". ") + journal : "");
-  name = name.replace(/[\/\\]/g, "-").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim();
-  if (name.length > 230) name = name.slice(0, 229).trim() + "…";
-  return name + ".pdf";
+  const clean = (s) => String(s || "").replace(/[\/\\]/g, "-").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim();
+  const authors = clean(row.authors).replace(/[,;\s]+$/, "");
+  const year = clean(row.year).replace(/\.0$/, "") || "n.d.";
+  let title = clean(row.title).replace(/[.\s]+$/, "");
+  const journal = clean(row.journal).replace(/[.\s]+$/, "");
+  const build = (a, t) => (a ? a + " " : "") + "(" + year + "). " + t + (journal ? (/[?!…]$/.test(t) ? " " : ". ") + journal : "") + ".pdf";
+  let name = build(authors, title);
+  if (utf8Len_(name) <= NAME_MAX_BYTES) return name;
+  // 첫 저자만 남기기
+  const korean = /[가-힣]/.test(authors);
+  const first = korean ? authors.split(/\s*[,;]\s*/)[0] : (authors.match(/^[^,;]+,\s*(?:[A-Z][^,;&]*?\.)+/) || [authors.split(/\s*;\s*/)[0]])[0].trim();
+  const shortA = first && first !== authors ? (korean ? first + " 외" : /\.$/.test(first) ? first + ", et al." : first + " et al.") : authors;
+  name = build(shortA, title);
+  // 그래도 길면 제목 끝 낱말부터 줄여요.
+  const words = title.split(" ");
+  while (utf8Len_(name) > NAME_MAX_BYTES && words.length > 3) {
+    words.pop();
+    name = build(shortA, words.join(" ").replace(/[\s,:;.\-–—]+$/, "") + "…");
+  }
+  let t = words.join(" ");
+  while (utf8Len_(name) > NAME_MAX_BYTES && t.length > 5) { t = t.slice(0, -1); name = build(shortA, t + "…"); }
+  return name;
 }
 
 // 시트1 전체를 읽어 DOI·제목으로 찾을 수 있게 해요.
