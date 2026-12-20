@@ -20,6 +20,7 @@
  * - 파일은 선생님 Google Drive의 「Zettel」 폴더(PDF_FOLDER_ID)에 APA 참고문헌 꼴 이름으로 저장해요.
  *   공유 설정을 바꾸지 않아요. 폴더가 공유된 상태면 받지 않아요.
  * - tidyPdfFolder: Zettel 폴더에 직접 넣은 PDF도 논문을 찾아 APA 이름으로 바꾸고 「원문 PDF」 탭에 적어요.
+ * - collectOaPdfs: 시트1 논문의 무료 공개 PDF(OpenAlex에 있는 것)를 받아 Zettel에 저장해요. 구독 논문은 받지 않아요.
  * - 15MB까지, 파일 앞머리가 %PDF- 인 것만 받아요.
  * - 「원문 PDF」 탭에 한 줄(올린 날짜, DOI, 제목, 파일 ID, 크기, 상태 "대기")을 적어요.
  *   다음 날 아침 루틴이 이 줄을 보고 원문을 읽어 요약을 고친 뒤 상태를 "반영함"으로 바꿔요.
@@ -332,11 +333,107 @@ function tidyPdfFolder() {
   }
 }
 
-// 한 시간마다 tidyPdfFolder 를 돌려요. 한 번만 실행하면 돼요(두 번 실행해도 하나만 남겨요).
+// 무료 공개 PDF 모으기. 시트1의 논문마다 OpenAlex에서 무료 공개본(오픈 액세스) PDF 주소를 찾아,
+// 받을 수 있으면 Zettel 폴더에 APA 이름으로 저장하고 「원문 PDF」 탭에 적어요.
+// - 구독 논문이나 로그인·특정 페이지를 거쳐야만 받히는 PDF는 받지 않아요(그런 건 선생님이 올려 주세요).
+// - 이미 탭에 있는 논문은 건너뛰어요. 못 받은 논문은 7일 뒤에 다시 시도해요(새 공개본이 생길 수 있어서).
+// - 원문을 아직 다 읽지 않은 논문이면 상태 "대기"(아침 루틴이 원문으로 다시 씀), 이미 원문이면 "보관".
+// - 한 번에 최대 OA_PER_RUN편, 4분 안에서만 받아요. 나머지는 다음 실행 때 받아요.
+const OA_PER_RUN = 15;
+const OA_RETRY_DAYS = 7;
+function collectOaPdfs() {
+  const started = Date.now();
+  const props = PropertiesService.getScriptProperties();
+  let tried = {};
+  try { tried = JSON.parse(props.getProperty("OA_TRIED") || "{}"); } catch (_) { tried = {}; }
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const papers = papers_(ss);
+  const sh = ss.getSheetByName(KINDS.paper.tab);
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+  const iV = head.indexOf("읽은 범위"), iF = head.indexOf("DOI");
+  const readOf = {};
+  if (sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getDisplayValues()
+    .forEach(r => { readOf[normKey_("paper", r[iF])] = iV >= 0 ? String(r[iV] || "") : ""; });
+  const tab = pdfTab_(ss);
+  const n = Math.max(tab.getLastRow() - 1, 0);
+  const have = {};
+  (n ? tab.getRange(2, 1, n, PDF_HEAD.length).getDisplayValues() : []).forEach(r => { const d = normKey_("paper", r[1]); if (d) have[d] = true; });
+  const now = Date.now(), folder = pdfFolder_();
+  if (folder.getSharingAccess() !== DriveApp.Access.PRIVATE) { Logger.log("Zettel 폴더가 공유되어 있어 받지 않았어요."); return { saved: 0 }; }
+  let saved = 0, none = 0, failed = 0, checked = 0;
+  const lines = [];
+  for (const p of papers) {
+    if (!p.doi || have[p.doi]) continue;
+    if (tried[p.doi] && now - tried[p.doi] < OA_RETRY_DAYS * 864e5) continue;
+    if (saved >= OA_PER_RUN || Date.now() - started > 4 * 60e3) break;
+    checked++;
+    tried[p.doi] = now;
+    const urls = oaPdfUrls_(p.doi);
+    if (!urls.length) { none++; continue; }
+    let got = null;
+    for (const u of urls) { got = fetchPdf_(u); if (got) { got.url = u; break; } }
+    if (!got) { failed++; continue; }
+    const file = folder.createFile(got.blob.setName(uniqueName_(folder, apaName_(p), "")));
+    if (file.getSharingAccess() !== DriveApp.Access.PRIVATE) { file.setTrashed(true); continue; }
+    const rv = readOf[p.doi] || "";
+    const done = /원문/.test(rv) && !/일부/.test(rv);
+    let host = ""; try { host = got.url.match(/^https?:\/\/([^\/]+)/i)[1]; } catch (_) {}
+    lines.push([today_(), p.doi, p.title, file.getId(), String(Math.round(got.size / 1024)), done ? "보관" : "대기", "", "체텔이 받은 무료 공개본" + (host ? " (" + host + ")" : "")]);
+    have[p.doi] = true;
+    delete tried[p.doi];
+    saved++;
+  }
+  if (lines.length) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try { tab.getRange(tab.getLastRow() + 1, 1, lines.length, PDF_HEAD.length).setNumberFormat("@").setValues(lines.map(l => l.map(safe_))); }
+    finally { lock.releaseLock(); }
+  }
+  // 오래된 기록은 지워서 속성 크기를 작게 둬요.
+  Object.keys(tried).forEach(d => { if (now - tried[d] > 60 * 864e5) delete tried[d]; });
+  props.setProperty("OA_TRIED", JSON.stringify(tried));
+  Logger.log("살펴봄 " + checked + ", 저장 " + saved + ", 무료 공개본 없음 " + none + ", 받기 실패 " + failed);
+  return { checked, saved, none, failed };
+}
+
+// OpenAlex에서 그 DOI의 무료 공개 PDF 주소들을 찾아요. 가장 좋은 공개본을 먼저 둬요.
+function oaPdfUrls_(doi) {
+  try {
+    const res = UrlFetchApp.fetch("https://api.openalex.org/works/doi:" + encodeURIComponent(doi) + "?select=open_access,best_oa_location,locations",
+      { muteHttpExceptions: true, headers: { Accept: "application/json" } });
+    if (res.getResponseCode() !== 200) return [];
+    const w = JSON.parse(res.getContentText());
+    const urls = [];
+    const add = (loc) => { if (loc && loc.is_oa && loc.pdf_url && /^https:\/\//i.test(loc.pdf_url) && !urls.includes(loc.pdf_url)) urls.push(loc.pdf_url); };
+    add(w.best_oa_location);
+    (w.locations || []).forEach(add);
+    return urls.slice(0, 3);
+  } catch (_) { return []; }
+}
+
+// 주소에서 PDF를 받아요. 앞머리가 %PDF- 이고 40MB 이하일 때만 받아요(로그인 페이지나 안내 페이지는 버려요).
+function fetchPdf_(url) {
+  try {
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true, headers: { Accept: "application/pdf" } });
+    if (res.getResponseCode() !== 200) return null;
+    const blob = res.getBlob();
+    const bytes = blob.getBytes();
+    if (bytes.length < 1024 || bytes.length > 40 * 1024 * 1024) return null;
+    const headStr = bytes.slice(0, 5).map(b => String.fromCharCode(b & 0xff)).join("");
+    if (headStr !== "%PDF-") return null;
+    blob.setContentType("application/pdf");
+    return { blob, size: bytes.length };
+  } catch (_) { return null; }
+}
+
+// 자동 실행을 걸어요. 한 번만 실행하면 돼요(두 번 실행해도 하나씩만 남겨요).
+// - tidyPdfFolder: 한 시간마다 Zettel 폴더 정리
+// - collectOaPdfs: 매일 새벽 6~7시에 무료 공개 PDF 모으기(아침 8시 넘어 도는 체텔 루틴보다 먼저)
 function installTidyTrigger() {
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === "tidyPdfFolder").forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().filter(t => ["tidyPdfFolder", "collectOaPdfs"].includes(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("tidyPdfFolder").timeBased().everyHours(1).create();
-  Logger.log("한 시간마다 Zettel 폴더를 정리해요.");
+  ScriptApp.newTrigger("collectOaPdfs").timeBased().everyDays(1).atHour(6).inTimezone("Asia/Seoul").create();
+  Logger.log("한 시간마다 Zettel 폴더를 정리하고, 매일 새벽 무료 공개 PDF를 모아요.");
 }
 
 function doGet() {
