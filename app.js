@@ -10,7 +10,8 @@
     "이론적 배경": "theory", "설계·방법": "method", "결과": "results",
     "시사점": "implications", "스키마 확장 방안": "schema", "확인 범위": "scope",
     "키워드": "keywords", "구분": "era", "인용 사슬": "citedFrom", "이론 갈래": "branches",
-    "도식": "figure", "도식 설명": "figureNote", "결과 표": "resultsTable", "읽은 범위": "readScope"
+    "도식": "figure", "도식 설명": "figureNote", "결과 표": "resultsTable", "읽은 범위": "readScope",
+    "원문 구하기": "access", "원문 위치": "accessNote"
   };
   const SECTIONS = [
     ["aim", "연구 목적"], ["theory", "이론적 배경"], ["method", "설계·방법"],
@@ -19,7 +20,7 @@
   ];
 
   const $ = (s) => document.querySelector(s);
-  const state = { papers: [], q: "", axes: new Set(), branches: new Set(), axis: "", journal: "", year: "", era: "", kw: "", read: "", sort: "date-desc" };
+  const state = { papers: [], q: "", axes: new Set(), branches: new Set(), axis: "", journal: "", year: "", era: "", kw: "", read: "", access: "", sort: "date-desc" };
   const SB = window.SB = { state, AXES, listeners: [], keywords: new Map() };
 
   // ---------- CSV ----------
@@ -73,6 +74,7 @@
       p.isDomestic = /국내/.test(p.era || "") || /[가-힣]/.test(p.journal || "");
       p.eraLabel = p.isMain ? "본류" : (p.era ? p.era : "최신");
       p.read = readKind(p.readScope);
+      p.acc = accessKind(p.access);
       p.citedFromDois = uniq((String(p.citedFrom || "").match(/10\.\d{4,9}\/[^\s,;)\]]+/g) || []).map(normDoi));
       p.lineageNote = /[가-힣A-Za-z]{2,}/.test(String(p.citedFrom || "").replace(/(https?:\/\/(dx\.)?doi\.org\/)?10\.\d{4,9}\/[^\s,;)\]]+/g, "")) ? p.citedFrom : "";
       p.firstAuthor = String(p.authors || "").split(/[,;]/)[0].trim().toLowerCase();
@@ -221,6 +223,23 @@
     return "";
   }
   SB.readKind = readKind;
+  // 시트1 「원문 구하기」: 원문을 아직 다 읽지 못한 논문의 원문을 어디서 구할 수 있는지.
+  // 구독 = 학교·도서관 계정이 필요, 무료 PDF = 누구나 내려받지만 체텔 환경은 못 읽어 선생님이 올려야 함,
+  // 체텔이 읽음 = 웹에 무료 전문이 있어 아침 루틴이 직접 다시 읽음.
+  function accessKind(v) {
+    const s = String(v || "").replace(/\s+/g, "");
+    if (!s) return "";
+    if (/구독|유료/.test(s)) return "sub";
+    if (/체텔/.test(s)) return "auto";
+    if (/무료|공개/.test(s)) return "freepdf";
+    return "";
+  }
+  const ACCESS_LABEL = { sub: "구독 · PDF 필요", freepdf: "무료 PDF · 올려 주세요", auto: "무료 공개 · 체텔이 다시 읽음" };
+  const ACCESS_TODO = {
+    sub: "구독 논문이라 공개본이 없어요. 학교나 도서관 계정으로 받은 PDF를 올려 주셔야 원문으로 바뀌어요.",
+    freepdf: "로그인 없이 무료로 내려받을 수 있지만, 체텔 환경은 내려받은 파일을 읽지 못해요. 내려받아 여기 올려 주시면 원문으로 바뀌어요.",
+    auto: "웹에 무료 전문이 있어서 선생님이 올리지 않아도 아침 루틴이 다시 읽어 원문으로 고쳐요. 먼저 바꾸고 싶으면 올려 주셔도 돼요."
+  };
   const READ_LABEL = { full: "원문 읽음", partial: "일부만 읽음", abstract: "초록만 읽음" };
   async function loadPdfs() {
     const map = new Map();
@@ -279,8 +298,11 @@
   function pdfPending(p) { return !!(p.pdf && /대기/.test(p.pdf.status) && p.read !== "full"); }
   function readBadge(p) {
     if (pdfPending(p)) return `<span class="badge rs rs-wait" title="원문 PDF를 받았고, 다음 날 아침 원문 기준으로 다시 써요">원문 반영 대기</span>`;
-    if (p.read === "abstract" || p.read === "partial") return `<span class="badge rs rs-${p.read}" title="체텔이 이 논문을 어디까지 읽었는지">${READ_LABEL[p.read]}</span>`;
+    if (p.read === "abstract" || p.read === "partial") return `<span class="badge rs rs-${p.read}" title="체텔이 이 논문을 어디까지 읽었는지">${READ_LABEL[p.read]}</span>${accessBadge(p)}`;
     return "";
+  }
+  function accessBadge(p) {
+    return p.acc && p.read !== "full" ? `<span class="badge rs ac-${p.acc}" title="${esc(p.accessNote || "원문을 어디서 구할 수 있는지")}">${ACCESS_LABEL[p.acc]}</span>` : "";
   }
   function pdfSectionHTML(p) {
     const label = p.read ? READ_LABEL[p.read] : "";
@@ -296,6 +318,7 @@
       body = p.read === "abstract"
         ? `<p>이 요약은 원문이 아니라 초록과 서지만 보고 썼어요. 원문 PDF를 올려 주시면 다음 날 아침 원문 기준으로 다시 써요.</p>`
         : `<p>원문의 일부만 읽고 쓴 요약이에요. 원문 PDF를 올려 주시면 다음 날 아침 원문 기준으로 다시 써요.</p>`;
+      if (p.acc) body += `<p class="pdf-access">${accessBadge(p)} ${esc(ACCESS_TODO[p.acc])}${p.accessNote ? `<br><span class="pdf-where">원문 위치: ${esc(p.accessNote)}</span>` : ""}</p>`;
     }
     // 원문 PDF가 이미 와서 반영을 기다리면 올리기 칸 대신 「반영 대기」 안내만 보여요.
     // 루틴이 원문으로 다시 써서 읽은 범위가 「원문」이 되면 이 칸과 배지는 통째로 사라져요(위의 p.read === "full").
@@ -465,6 +488,9 @@
     fillSelect("#era", uniq(ps.map(p => p.eraLabel)).sort());
     // 반영 대기는 아직 0편이어도 늘 고를 수 있게 둬요.
     const rv = [...["full", "partial", "abstract"].filter(k => ps.some(p => p.read === k)), "wait"];
+    const av = ["sub", "freepdf", "auto"];
+    const accN = (k) => ps.filter(p => p.acc === k && p.read !== "full" && !pdfPending(p)).length;
+    fillSelect("#access", av, av.map(k => `${ACCESS_LABEL[k]} (${accN(k)})`));
     fillSelect("#read", rv, rv.map(k => k === "wait" ? `원문 반영 대기 (${ps.filter(pdfPending).length})` : `${READ_LABEL[k]} (${ps.filter(p => p.read === k).length})`));
     const kindOrder = { "개념": 0, "방법": 1, "맥락": 2 };
     const kws = [...SB.keywords.values()].sort((a, b) => (kindOrder[a.kind] ?? 3) - (kindOrder[b.kind] ?? 3) || b.papers.length - a.papers.length || a.label.localeCompare(b.label));
@@ -480,6 +506,7 @@
       (!state.year || p.year === state.year) &&
       (!state.era || p.eraLabel === state.era) &&
       (!state.read || (state.read === "wait" ? pdfPending(p) : p.read === state.read)) &&
+      (!state.access || (p.acc === state.access && p.read !== "full" && !pdfPending(p))) &&
       (!state.kw || p.allGroupKeys.includes(state.kw)));
     const by = {
       "date-desc": (a, b) => (b.date || "").localeCompare(a.date || "") || b._i - a._i,
@@ -625,11 +652,11 @@
     const a = b.dataset.branch; state.branches.has(a) ? state.branches.delete(a) : state.branches.add(a);
     b.setAttribute("aria-pressed", state.branches.has(a)); render();
   });
-  [["#journal", "journal"], ["#year", "year"], ["#era", "era"], ["#read", "read"], ["#kw", "kw"], ["#axis", "axis"], ["#sort", "sort"]].forEach(([s, k]) =>
+  [["#journal", "journal"], ["#year", "year"], ["#era", "era"], ["#read", "read"], ["#access", "access"], ["#kw", "kw"], ["#axis", "axis"], ["#sort", "sort"]].forEach(([s, k]) =>
     $(s).addEventListener("change", (e) => { state[k] = e.target.value; render(); }));
   $("#reset").addEventListener("click", () => {
-    Object.assign(state, { q: "", journal: "", year: "", era: "", read: "", kw: "", axis: "", sort: "date-desc" }); state.branches.clear();
-    $("#q").value = ""; ["#journal", "#year", "#era", "#read", "#kw", "#axis"].forEach(s => $(s).value = ""); $("#sort").value = "date-desc";
+    Object.assign(state, { q: "", journal: "", year: "", era: "", read: "", access: "", kw: "", axis: "", sort: "date-desc" }); state.branches.clear();
+    $("#q").value = ""; ["#journal", "#year", "#era", "#read", "#access", "#kw", "#axis"].forEach(s => $(s).value = ""); $("#sort").value = "date-desc";
     buildControls(); render();
   });
   $("#list").addEventListener("click", (e) => {
