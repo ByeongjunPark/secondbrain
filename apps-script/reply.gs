@@ -356,6 +356,8 @@ function tidyPdfFolder() {
 // 받을 수 있으면 Zettel 폴더에 APA 이름으로 저장하고 「원문 PDF」 탭에 적어요.
 // - 구독 논문이나 로그인·특정 페이지를 거쳐야만 받히는 PDF는 받지 않아요(그런 건 선생님이 올려 주세요).
 // - 이미 탭에 있는 논문은 건너뛰어요. 못 받은 논문은 7일 뒤에 다시 시도해요(새 공개본이 생길 수 있어서).
+// - 못 받은 논문은 「PDF 못 받음」 탭에 이유와 함께 적어요: "무료 공개본 없음" 또는 "공개본은 있는데 내려받기 막힘".
+//   나중에 받거나 선생님이 올리면 그 줄은 지워요.
 // - 원문을 아직 다 읽지 않은 논문이면 상태 "대기"(아침 루틴이 원문으로 다시 씀), 이미 원문이면 "보관".
 // - Apps Script는 한 번 실행에 6분까지만 돌 수 있어요. 그래서 4분 30초 동안 받을 수 있는 만큼 받고,
 //   남은 논문이 있으면 1분 뒤에 collectOaPdfsMore 로 이어서 받아요. 끝날 때까지 저절로 되풀이해요.
@@ -379,7 +381,16 @@ function collectOaPdfs() {
   const n = Math.max(tab.getLastRow() - 1, 0);
   const have = {};
   (n ? tab.getRange(2, 1, n, PDF_HEAD.length).getDisplayValues() : []).forEach(r => { const d = normKey_("paper", r[1]); if (d) have[d] = true; });
+  // 「PDF 못 받음」 탭: 못 받은 논문과 이유. 처음 만들 때는 예전 시도 기록을 무시하고 전부 다시 확인해요.
+  const firstFail = !ss.getSheetByName(FAIL_TAB);
+  if (firstFail) tried = {};
+  const failTab = failTab_(ss);
+  const fails = {};
+  const fn = Math.max(failTab.getLastRow() - 1, 0);
+  (fn ? failTab.getRange(2, 1, fn, FAIL_HEAD.length).getDisplayValues() : []).forEach(r => { const d = normKey_("paper", r[1]); if (d) fails[d] = r; });
   const now = Date.now(), folder = pdfFolder_();
+  const nextTry = Utilities.formatDate(new Date(now + OA_RETRY_DAYS * 864e5), "Asia/Seoul", "yyyy-MM-dd");
+  const failRow = (p, why, where) => { fails[p.doi] = [today_(), p.doi, p.title, why, where, nextTry]; };
   if (folder.getSharingAccess() !== DriveApp.Access.PRIVATE) { Logger.log("Zettel 폴더가 공유되어 있어 받지 않았어요."); return { saved: 0 }; }
   let saved = 0, none = 0, failed = 0, checked = 0, more = false;
   const lines = [];
@@ -390,10 +401,10 @@ function collectOaPdfs() {
     checked++;
     tried[p.doi] = now;
     const urls = oaPdfUrls_(p.doi);
-    if (!urls.length) { none++; continue; }
+    if (!urls.length) { none++; failRow(p, "무료 공개본 없음", ""); continue; }
     let got = null;
     for (const u of urls) { got = fetchPdf_(u); if (got) { got.url = u; break; } }
-    if (!got) { failed++; continue; }
+    if (!got) { failed++; failRow(p, "공개본은 있는데 내려받기 막힘", urls.join(" ")); continue; }
     const file = folder.createFile(got.blob.setName(uniqueName_(folder, apaName_(p), "")));
     if (file.getSharingAccess() !== DriveApp.Access.PRIVATE) { file.setTrashed(true); continue; }
     const rv = readOf[p.doi] || "";
@@ -402,6 +413,7 @@ function collectOaPdfs() {
     lines.push([today_(), p.doi, p.title, file.getId(), String(Math.round(got.size / 1024)), done ? "보관" : "대기", "", "체텔이 받은 무료 공개본" + (host ? " (" + host + ")" : "")]);
     have[p.doi] = true;
     delete tried[p.doi];
+    delete fails[p.doi];
     saved++;
   }
   if (lines.length) {
@@ -410,6 +422,11 @@ function collectOaPdfs() {
     try { tab.getRange(tab.getLastRow() + 1, 1, lines.length, PDF_HEAD.length).setNumberFormat("@").setValues(lines.map(l => l.map(safe_))); }
     finally { lock.releaseLock(); }
   }
+  // 못 받음 탭을 새로 써요. 그사이 PDF가 들어온 논문(선생님이 올린 것 포함)은 빼요.
+  Object.keys(fails).forEach(d => { if (have[d]) delete fails[d]; });
+  const failRows = Object.values(fails).sort((a, b) => String(a[3]).localeCompare(String(b[3])) || String(a[2]).localeCompare(String(b[2])));
+  if (fn) failTab.getRange(2, 1, fn, FAIL_HEAD.length).clearContent();
+  if (failRows.length) failTab.getRange(2, 1, failRows.length, FAIL_HEAD.length).setNumberFormat("@").setValues(failRows.map(l => l.map(safe_)));
   // 오래된 기록은 지워서 속성 크기를 작게 둬요.
   Object.keys(tried).forEach(d => { if (now - tried[d] > 60 * 864e5) delete tried[d]; });
   props.setProperty("OA_TRIED", JSON.stringify(tried));
@@ -422,6 +439,14 @@ function collectOaPdfs() {
 function collectOaPdfsMore() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === "collectOaPdfsMore").forEach(t => ScriptApp.deleteTrigger(t));
   return collectOaPdfs();
+}
+
+const FAIL_TAB = "PDF 못 받음";
+const FAIL_HEAD = ["확인 날짜", "DOI", "제목", "이유", "공개본 주소", "다음 시도"];
+function failTab_(ss) {
+  let t = ss.getSheetByName(FAIL_TAB);
+  if (!t) { t = ss.insertSheet(FAIL_TAB); t.getRange(1, 1, 1, FAIL_HEAD.length).setValues([FAIL_HEAD]); t.setFrozenRows(1); }
+  return t;
 }
 
 // OpenAlex에서 그 DOI의 무료 공개 PDF 주소들을 찾아요. 가장 좋은 공개본을 먼저 둬요.
