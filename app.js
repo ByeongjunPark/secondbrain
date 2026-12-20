@@ -284,7 +284,7 @@
   }
   function pdfSectionHTML(p) {
     const label = p.read ? READ_LABEL[p.read] : "";
-    const tag = p.read ? `<span class="badge rs rs-${p.read}">${label}</span>` : "";
+    const tag = pdfPending(p) ? `<span class="badge rs rs-wait">원문 반영 대기</span>` : p.read ? `<span class="badge rs rs-${p.read}">${label}</span>` : "";
     if (p.read === "full") return "";
     if (!p.read && !p.pdf) return "";
     let body = "";
@@ -297,10 +297,12 @@
         ? `<p>이 요약은 원문이 아니라 초록과 서지만 보고 썼어요. 원문 PDF를 올려 주시면 다음 날 아침 원문 기준으로 다시 써요.</p>`
         : `<p>원문의 일부만 읽고 쓴 요약이에요. 원문 PDF를 올려 주시면 다음 날 아침 원문 기준으로 다시 써요.</p>`;
     }
-    const form = SB.admin.on()
+    // 원문 PDF가 이미 와서 반영을 기다리면 올리기 칸 대신 「반영 대기」 안내만 보여요.
+    // 루틴이 원문으로 다시 써서 읽은 범위가 「원문」이 되면 이 칸과 배지는 통째로 사라져요(위의 p.read === "full").
+    const form = pdfPending(p) ? "" : SB.admin.on()
       ? `<form class="pdf-form" novalidate>
           <label class="pdf-pick"><input type="file" accept="application/pdf,.pdf" aria-label="원문 PDF 고르기"><span class="pdf-name">PDF 고르기</span></label>
-          <button type="submit" class="btn primary">${pdfPending(p) ? "다른 PDF로 다시 올리기" : "원문 PDF 올리기"}</button>
+          <button type="submit" class="btn primary">원문 PDF 올리기</button>
           <p class="lt-form-msg" role="status"></p>
           <p class="pdf-note">${PDF_MAX_MB}MB까지. 선생님 Google Drive의 비공개 폴더에만 저장되고, 사이트에는 올라가지 않아요.</p>
         </form>`
@@ -319,7 +321,6 @@
         p.pdf = { date: r.date || "", status: "대기", done: "", memo: "" };
         render();
         const y = $("#detail").scrollTop; openDetail(p); $("#detail").scrollTop = y;
-        const m2 = $("#d-body .pdfup .lt-form-msg"); if (m2) { m2.className = "lt-form-msg ok"; m2.textContent = "받았어요. 다음 날 아침 원문 기준으로 다시 쓸게요."; }
         return;
       }
       btn.disabled = false; msg.className = "lt-form-msg err"; msg.textContent = r.msg;
