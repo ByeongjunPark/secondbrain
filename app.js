@@ -729,7 +729,7 @@
     const m = location.hash.match(/^#p(\d+)$/);
     if (m) { const p = papers.find(x => x._i === +m[1]); if (p) openDetail(p); }
   }).catch(() => {
-    const msg = "논문 목록을 불러오지 못했어요. 시트가 링크 공유로 열려 있는지 확인해 주세요.";
+    const msg = CFG.SETUP_NEEDED ? CFG.SETUP_MESSAGE : "논문 목록을 불러오지 못했어요. 시트가 링크 공유로 열려 있는지 확인해 주세요.";
     $("#status").textContent = msg;
     SB.loadError = msg; SB.listeners.forEach(fn => fn(null));
   });

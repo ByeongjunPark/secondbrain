@@ -29,5 +29,29 @@ window.SECOND_BRAIN_CONFIG = {
   // 사이트에서 올린 원문 PDF 기록(「원문 PDF」 탭). 파일은 Drive 비공개 폴더에 있고, 여기엔 어느 논문의 PDF인지만 적혀요.
   PDF_GID: "1135829737",
   TITLE: "체텔의 머릿속",
+  // 위 SHEET_ID(박병준의 시트)를 읽어도 되는 주소. Fork한 사이트에서는 SHEET_ID를 내 것으로 바꾸면 이 검사를 건너뛰어요.
+  OWNER_HOSTS: ["byeongjunpark.github.io", "localhost"],
   AXES: ["피드백 리터러시", "페이딩 설계", "학습자 주체성·SRL"]
 };
+
+// Fork한 사이트가 config.js를 바꾸지 않은 채 박병준의 시트와 예비 사본을 그대로 보여 주지 않게 막아요.
+// SHEET_ID가 박병준의 시트인데 주소가 OWNER_HOSTS가 아니면, 데이터를 읽지 않고 설정 안내만 띄워요.
+// 내 세컨브레인으로 쓰려면 SHEET_ID, 각 탭 번호(…_GID), REPLY_ENDPOINT를 내 값으로 바꾸고 data 폴더의 CSV를 비워 주세요.
+(function (c) {
+  var OWNER_SHEET_ID = "1MsZNxtmnGinANATFxbN5xqUlxBFsIP_agub3S_FKfzs";
+  if (!c || c.SHEET_ID !== OWNER_SHEET_ID) return;
+  if ((c.OWNER_HOSTS || []).indexOf(location.hostname) !== -1) return;
+  ["SHEET_ID", "REPLY_ENDPOINT", "FALLBACK_CSV", "LETTERS_FALLBACK_CSV", "NOTES_FALLBACK_CSV", "SCHOLARS_FALLBACK_CSV", "CONCEPTS_FALLBACK_CSV"]
+    .forEach(function (k) { c[k] = ""; });
+  c.SETUP_NEEDED = true;
+  c.SETUP_MESSAGE = "config.js에 내 시트 ID와 Apps Script 주소를 넣어 주세요. 지금은 체텔 원본의 설정 그대로라 데이터를 불러오지 않아요.";
+  var box = document.createElement("div");
+  box.setAttribute("role", "alert");
+  box.style.cssText = "margin:12px auto;max-width:960px;padding:14px 18px;border:1px solid #45AF76;border-radius:12px;background:rgba(69,175,118,.12);color:#e8eaf0;line-height:1.6;font-size:15px";
+  box.innerHTML = "<strong>설정이 필요해요.</strong> 이 사이트는 체텔(박병준의 세컨브레인)을 Fork한 사본이에요. " +
+    "<code>config.js</code>의 <code>SHEET_ID</code>, 각 탭 번호(<code>…_GID</code>), <code>REPLY_ENDPOINT</code>를 내 시트와 내 Apps Script 주소로 바꾸고, <code>data</code> 폴더의 CSV를 비우면 내 세컨브레인이 열려요." +
+    "<br><span style=\"color:#aeb6c6;font-size:13px\">© 2026 박병준(Byeongjun Park). 개인적인 비영리 이용만 허용하며, 자신의 강의 자료나 영리 목적으로는 쓸 수 없어요. 자세한 내용은 LICENSE를 보세요.</span>";
+  var main = document.querySelector("main");
+  if (main && main.parentNode) main.parentNode.insertBefore(box, main);
+  else document.body.insertBefore(box, document.body.firstChild);
+})(window.SECOND_BRAIN_CONFIG);
