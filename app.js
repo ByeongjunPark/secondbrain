@@ -259,12 +259,15 @@
     return map;
   }
   SB.pdfReady = loadPdfs();
-  const PDF_MAX_MB = 15;
+  const PDF_MAX_MB = 50;
+  const PDF_SINGLE = 8 * 1024 * 1024; // 이보다 크면 8MB 조각으로 나눠 보내요.
   const UP_ERR = {
     secret: "비밀 문구가 맞지 않아요. 아래 관리 잠금을 다시 풀어 주세요.",
     locked: "비밀 문구가 여러 번 틀려서 한 시간 동안 잠겨 있어요.",
     no_secret: "답장 창구에 비밀 문구가 아직 설정되지 않았어요.",
     no: "답장 창구 스크립트를 새 버전으로 배포해야 PDF를 받을 수 있어요.",
+    expired: "올리는 도중 시간이 너무 지났어요. 처음부터 다시 올려 주세요.",
+    order: "조각 순서가 꼬였어요. 처음부터 다시 올려 주세요.",
     empty: "파일이 비어 있어요.",
     too_big: `PDF가 너무 커요. ${PDF_MAX_MB}MB 이하로 올려 주세요.`,
     not_pdf: "PDF 파일이 아닌 것 같아요.",
@@ -281,20 +284,44 @@
       fr.readAsDataURL(file);
     });
   }
-  async function uploadPdf(p, file) {
+  async function uploadPdf(p, file, onProgress) {
     const secret = ls.get(SECRET_KEY);
     if (!secret) return { ok: false, msg: UP_ERR.secret };
     if (!file) return { ok: false, msg: "PDF 파일을 골라 주세요." };
     if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return { ok: false, msg: UP_ERR.not_pdf };
     if (file.size > PDF_MAX_MB * 1024 * 1024) return { ok: false, msg: UP_ERR.too_big };
-    let data;
-    try { data = await readFileB64(file); } catch (_) { return { ok: false, msg: "파일을 읽지 못했어요." }; }
-    const r = await post({ secret, action: "upload", doi: p.doi || "", title: p.doi ? "" : p.title, data });
-    if (r && r.ok) return { ok: true, date: r.date };
-    const err = (r && r.error) || "server";
-    if (err === "secret" || err === "locked") { ls.set(SECRET_KEY, ""); renderAdmin(); }
-    return { ok: false, msg: UP_ERR[err] || UP_ERR.server };
+    const key = { doi: p.doi || "", title: p.doi ? "" : p.title };
+    const fail = (r) => {
+      const err = (r && r.error) || "server";
+      if (err === "secret" || err === "locked") { ls.set(SECRET_KEY, ""); renderAdmin(); }
+      return { ok: false, msg: UP_ERR[err] || UP_ERR.server };
+    };
+    if (file.size <= PDF_SINGLE) {
+      let data;
+      try { data = await readFileB64(file); } catch (_) { return { ok: false, msg: "파일을 읽지 못했어요." }; }
+      const r = await post({ secret, action: "upload", ...key, data });
+      return r && r.ok ? { ok: true, date: r.date } : fail(r);
+    }
+    // 큰 파일: 시작을 알리고, 8MB 조각을 순서대로 보내요. 조각 하나가 실패하면 두 번까지 다시 보내요.
+    const start = await post({ secret, action: "upload_start", ...key, size: file.size });
+    if (!(start && start.ok)) return fail(start);
+    const chunk = Number(start.chunk) || PDF_SINGLE;
+    const total = Math.ceil(file.size / chunk);
+    let offset = 0, tries = 0;
+    while (offset < file.size) {
+      if (onProgress) onProgress(Math.floor(offset / chunk) + 1, total);
+      let data;
+      try { data = await readFileB64(file.slice(offset, Math.min(offset + chunk, file.size))); } catch (_) { return { ok: false, msg: "파일을 읽지 못했어요." }; }
+      const r = await post({ secret, action: "upload_chunk", id: start.id, offset, data });
+      if (r && r.ok && r.done) return { ok: true, date: r.date };
+      if (r && r.ok) { offset = Number(r.got); tries = 0; continue; }
+      if (r && r.error === "order" && typeof r.got === "number" && tries < 2) { offset = r.got; tries++; continue; }
+      if ((!r || r.error === "server") && tries < 2) { tries++; continue; }
+      return fail(r);
+    }
+    return { ok: false, msg: UP_ERR.server };
   }
+
   function pdfPending(p) { return !!(p.pdf && /대기/.test(p.pdf.status) && p.read !== "full"); }
   function readBadge(p) {
     if (pdfPending(p)) return `<span class="badge rs rs-wait" title="원문 PDF를 받았고, 다음 날 아침 원문 기준으로 다시 써요">원문 반영 대기</span>`;
@@ -339,7 +366,7 @@
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       btn.disabled = true; msg.className = "lt-form-msg"; msg.textContent = "올리는 중… 큰 파일은 몇십 초 걸려요.";
-      const r = await uploadPdf(p, input.files[0]);
+      const r = await uploadPdf(p, input.files[0], (i, n) => { msg.textContent = `올리는 중… ${i}/${n} 조각`; });
       if (r.ok) {
         p.pdf = { date: r.date || "", status: "대기", done: "", memo: "" };
         render();

@@ -21,7 +21,7 @@
  *   공유 설정을 바꾸지 않아요. 폴더가 공유된 상태면 받지 않아요.
  * - tidyPdfFolder: Zettel 폴더에 직접 넣은 PDF도 논문을 찾아 APA 이름으로 바꾸고 「원문 PDF」 탭에 적어요.
  * - collectOaPdfs: 시트1 논문의 무료 공개 PDF(OpenAlex에 있는 것)를 받아 Zettel에 저장해요. 구독 논문은 받지 않아요.
- * - 15MB까지, 파일 앞머리가 %PDF- 인 것만 받아요.
+ * - 50MB까지, 파일 앞머리가 %PDF- 인 것만 받아요. 8MB가 넘으면 사이트가 8MB씩 나눠 보내고 Drive 이어 올리기로 붙여요.
  * - 「원문 PDF」 탭에 한 줄(올린 날짜, DOI, 제목, 파일 ID, 크기, 상태 "대기")을 적어요.
  *   다음 날 아침 루틴이 이 줄을 보고 원문을 읽어 요약을 고친 뒤 상태를 "반영함"으로 바꿔요.
  * - 처음 한 번은 편집기에서 setupPdfFolder 를 실행해 Drive 권한을 승인해 주세요.
@@ -50,6 +50,8 @@ function doPost(e) {
     if (body.action === "check") return out_({ ok: true });
     if (body.action === "delete") return remove_(body);
     if (body.action === "upload") return upload_(body);
+    if (body.action === "upload_start") return uploadStart_(body);
+    if (body.action === "upload_chunk") return uploadChunk_(body);
 
     const no = String(body.no || "").trim();
     let text = typeof body.reply === "string" ? body.reply.replace(/\r\n?/g, "\n").trim() : "";
@@ -145,7 +147,9 @@ const PDF_TAB = "원문 PDF";
 const PDF_HEAD = ["올린 날짜", "DOI", "제목", "파일 ID", "크기(KB)", "상태", "반영 날짜", "메모"];
 // 원문 PDF를 모으는 폴더: 선생님 Drive의 「Zettel」 폴더(2026-12-20 지정). 비공개로 두세요.
 const PDF_FOLDER_ID = "14sIpq5BNt1p5CWDtZBxsY2T5LR64_w2D";
-const PDF_MAX = 15 * 1024 * 1024; // 15MB
+const PDF_MAX = 50 * 1024 * 1024;        // 조각으로 나눠 올릴 때 한 파일 최대 50MB
+const PDF_SINGLE_MAX = 12 * 1024 * 1024; // 한 번에 보내는 작은 파일 최대(사이트는 8MB까지 한 번에 보내요)
+const PDF_CHUNK = 8 * 1024 * 1024;       // 조각 크기. Drive 이어 올리기 규칙상 256KB의 배수여야 해요.
 
 // 처음 한 번 편집기에서 실행해요. Drive 권한 승인 창이 뜨고, 폴더 공유 상태를 로그에 남겨요.
 function setupPdfFolder() {
@@ -250,10 +254,10 @@ function upload_(body) {
   if ((!doi && !title) || doi.length > 400 || title.length > 600) return out_({ ok: false, error: "key" });
   const b64 = typeof body.data === "string" ? body.data.replace(/^data:[^,]*,/, "") : "";
   if (!b64) return out_({ ok: false, error: "empty" });
-  if (b64.length > Math.ceil(PDF_MAX / 3) * 4 + 16) return out_({ ok: false, error: "too_big" });
+  if (b64.length > Math.ceil(PDF_SINGLE_MAX / 3) * 4 + 16) return out_({ ok: false, error: "too_big" });
   let bytes;
   try { bytes = Utilities.base64Decode(b64); } catch (_) { return out_({ ok: false, error: "not_pdf" }); }
-  if (bytes.length > PDF_MAX) return out_({ ok: false, error: "too_big" });
+  if (bytes.length > PDF_SINGLE_MAX) return out_({ ok: false, error: "too_big" });
   const head = bytes.slice(0, 5).map(b => String.fromCharCode(b & 0xff)).join("");
   if (head !== "%PDF-") return out_({ ok: false, error: "not_pdf" });
 
@@ -278,6 +282,96 @@ function upload_(body) {
     const line = [today, paper.doi, paper.title, file.getId(), String(Math.round(bytes.length / 1024)), "대기", "", ""];
     tab.getRange(tab.getLastRow() + 1, 1, 1, line.length).setNumberFormat("@").setValues([line.map(safe_)]);
     return out_({ ok: true, date: today, doi: paper.doi, kb: Math.round(bytes.length / 1024) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ---------- 큰 PDF 나눠 올리기 (8MB 넘는 파일, 50MB까지) ----------
+// Apps Script 웹앱은 요청 하나가 너무 크면 받지 못해요. 그래서 사이트가 8MB씩 잘라 보내고,
+// 이 스크립트는 Drive의 이어 올리기(resumable upload)로 조각을 차례로 붙여요. 파일 전체를 한꺼번에 메모리에 올리지 않아요.
+// 1) upload_start: 논문을 확인하고 Drive 이어 올리기 주소를 받아 캐시에 둬요(6시간).
+// 2) upload_chunk: 조각을 순서대로 받아 Drive에 붙여요. 첫 조각 앞머리가 %PDF- 가 아니면 멈춰요.
+//    마지막 조각이 붙으면 공유 상태를 확인하고 「원문 PDF」 탭에 "대기"로 적어요.
+function findPaper_(ss, body) {
+  const doi = normKey_("paper", body.doi);
+  const title = String(body.title || "").normalize("NFC").trim();
+  if ((!doi && !title) || doi.length > 400 || title.length > 600) return null;
+  const papers = papers_(ss);
+  let paper = doi ? papers.find(p => p.doi === doi) : null;
+  if (!paper && title) paper = papers.find(p => p.titleKey === title.toLowerCase());
+  return paper || null;
+}
+
+function uploadStart_(body) {
+  const size = Number(body.size);
+  if (!(size > 0)) return out_({ ok: false, error: "empty" });
+  if (size > PDF_MAX) return out_({ ok: false, error: "too_big" });
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const paper = findPaper_(ss, body);
+  if (!paper) return out_({ ok: false, error: "not_found" });
+  const folder = pdfFolder_();
+  if (folder.getSharingAccess() !== DriveApp.Access.PRIVATE) return out_({ ok: false, error: "folder_shared" });
+  const name = uniqueName_(folder, apaName_(paper), "");
+  const res = UrlFetchApp.fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true", {
+    method: "post", contentType: "application/json; charset=UTF-8", muteHttpExceptions: true,
+    headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken(), "X-Upload-Content-Type": "application/pdf", "X-Upload-Content-Length": String(size) },
+    payload: JSON.stringify({ name: name, parents: [PDF_FOLDER_ID], mimeType: "application/pdf" })
+  });
+  const hs = res.getAllHeaders();
+  const uri = hs.Location || hs.location;
+  if (res.getResponseCode() !== 200 || !uri) return out_({ ok: false, error: "server" });
+  const id = Utilities.getUuid();
+  CacheService.getScriptCache().put("up:" + id, JSON.stringify({ uri: uri, size: size, got: 0, doi: paper.doi, title: paper.title }), 21600);
+  return out_({ ok: true, id: id, chunk: PDF_CHUNK });
+}
+
+function uploadChunk_(body) {
+  const cache = CacheService.getScriptCache();
+  const key = "up:" + String(body.id || "");
+  const raw = cache.get(key);
+  if (!raw) return out_({ ok: false, error: "expired" });
+  const st = JSON.parse(raw);
+  const offset = Number(body.offset);
+  if (offset !== st.got) return out_({ ok: false, error: "order", got: st.got });
+  const b64 = typeof body.data === "string" ? body.data.replace(/^data:[^,]*,/, "") : "";
+  if (!b64 || b64.length > Math.ceil(PDF_CHUNK / 3) * 4 + 16) return out_({ ok: false, error: "too_big" });
+  let bytes;
+  try { bytes = Utilities.base64Decode(b64); } catch (_) { return out_({ ok: false, error: "not_pdf" }); }
+  const last = offset + bytes.length >= st.size;
+  if (!last && bytes.length % (256 * 1024) !== 0) return out_({ ok: false, error: "server" });
+  if (offset + bytes.length > st.size) return out_({ ok: false, error: "too_big" });
+  if (offset === 0 && bytes.slice(0, 5).map(b => String.fromCharCode(b & 0xff)).join("") !== "%PDF-") {
+    UrlFetchApp.fetch(st.uri, { method: "delete", muteHttpExceptions: true, headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() } });
+    cache.remove(key);
+    return out_({ ok: false, error: "not_pdf" });
+  }
+  const res = UrlFetchApp.fetch(st.uri, {
+    method: "put", muteHttpExceptions: true, contentType: "application/pdf", payload: bytes,
+    headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken(), "Content-Range": "bytes " + offset + "-" + (offset + bytes.length - 1) + "/" + st.size }
+  });
+  const code = res.getResponseCode();
+  if (code === 308) {
+    const hs = res.getAllHeaders();
+    const range = String(hs.Range || hs.range || "");
+    const m = range.match(/bytes=0-(\d+)/);
+    st.got = m ? Number(m[1]) + 1 : 0;
+    cache.put(key, JSON.stringify(st), 21600);
+    return out_({ ok: true, done: false, got: st.got });
+  }
+  if (code !== 200 && code !== 201) return out_({ ok: false, error: "server" });
+  cache.remove(key);
+  const fileId = JSON.parse(res.getContentText()).id;
+  const file = DriveApp.getFileById(fileId);
+  if (file.getSharingAccess() !== DriveApp.Access.PRIVATE) { file.setTrashed(true); return out_({ ok: false, error: "folder_shared" }); }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const today = today_();
+    const tab = pdfTab_(SpreadsheetApp.openById(SHEET_ID));
+    const line = [today, st.doi, st.title, fileId, String(Math.round(st.size / 1024)), "대기", "", ""];
+    tab.getRange(tab.getLastRow() + 1, 1, 1, line.length).setNumberFormat("@").setValues([line.map(safe_)]);
+    return out_({ ok: true, done: true, date: today, doi: st.doi, kb: Math.round(st.size / 1024) });
   } finally {
     lock.releaseLock();
   }
@@ -464,14 +558,14 @@ function oaPdfUrls_(doi) {
   } catch (_) { return []; }
 }
 
-// 주소에서 PDF를 받아요. 앞머리가 %PDF- 이고 40MB 이하일 때만 받아요(로그인 페이지나 안내 페이지는 버려요).
+// 주소에서 PDF를 받아요. 앞머리가 %PDF- 이고 50MB 이하일 때만 받아요(로그인 페이지나 안내 페이지는 버려요).
 function fetchPdf_(url) {
   try {
     const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true, headers: { Accept: "application/pdf" } });
     if (res.getResponseCode() !== 200) return null;
     const blob = res.getBlob();
     const bytes = blob.getBytes();
-    if (bytes.length < 1024 || bytes.length > 40 * 1024 * 1024) return null;
+    if (bytes.length < 1024 || bytes.length > 50 * 1024 * 1024) return null;
     const headStr = bytes.slice(0, 5).map(b => String.fromCharCode(b & 0xff)).join("");
     if (headStr !== "%PDF-") return null;
     blob.setContentType("application/pdf");
