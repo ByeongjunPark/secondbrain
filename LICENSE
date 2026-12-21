@@ -1,0 +1,24 @@
+저작권 및 이용 조건 / Copyright and Terms of Use
+
+© 2026 박병준 (Byeongjun Park). All rights reserved.
+
+[한국어]
+이 저장소의 코드, 문서, 데이터와 「체텔(Zettel)」 소개 발표 자료의 저작권은 박병준에게 있습니다.
+
+1. 개인적인 비영리 목적의 이용은 허용합니다.
+2. 자신의 강의 자료로 사용하는 것은 허용하지 않습니다.
+3. 영리 목적의 이용은 허용하지 않습니다.
+4. 위 조건을 위반하면 법적 조치를 취합니다.
+
+[English]
+The code, documentation and data in this repository, and the presentation
+materials introducing "Zettel (체텔)", are copyrighted by Byeongjun Park.
+
+1. Personal, non-commercial use is permitted.
+2. Use as material for your own lectures is not permitted.
+3. Commercial use is not permitted.
+4. Violations of these terms will result in legal action.
+
+[제3자 구성 요소 / Third-party components]
+vendor/d3.min.js 는 d3(https://d3js.org)의 것이며 vendor/d3-LICENSE.txt 의 ISC 라이선스를 따릅니다.
+vendor/d3.min.js is part of d3 (https://d3js.org) and is licensed under the ISC license in vendor/d3-LICENSE.txt.

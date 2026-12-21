@@ -1,5 +1,9 @@
 # 논문 세컨브레인
 
+> **저작권 · 이용 조건:** © 2026 박병준(Byeongjun Park). 개인적인 비영리 이용만 허용하며, 자신의 강의 자료로 쓰거나 영리 목적으로 쓰는 것은 허용하지 않습니다. 위반하면 법적 조치를 취합니다. 자세한 내용은 [LICENSE](LICENSE)를 보세요.
+>
+> **Copyright · Terms of use:** © 2026 Byeongjun Park. Personal, non-commercial use only. Use in your own lectures and commercial use are not permitted. Violations will result in legal action. See [LICENSE](LICENSE).
+
 매일 아침 읽은 교육공학 논문 요약을 이론 갈래·키워드·인용 사슬로 엮어 보는 정적 웹페이지예요. 데이터는 구글 시트 「논문 세컨브레인」에 한 편당 한 줄씩 쌓이고, 이 페이지는 열 때마다 그 시트를 읽어 보여 줘요.
 
 ## 시트 열 순서 (첫 줄 머리글)
