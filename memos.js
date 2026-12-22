@@ -129,6 +129,8 @@
     return h;
   }
   const on = () => SB.admin && SB.admin.on();
+  // 좁은 화면에서는 옆 칸(줄기 목록)이 위에 쌓이니, 내용 칸으로 내려가요.
+  function toMain() { (innerWidth <= 960 ? $("#mz-main") : view).scrollIntoView({ block: "start" }); }
   function setHash(h) { history.replaceState(null, "", location.pathname + location.search + h); }
 
   // ---------- 옆 칸: 줄기 목록 ----------
@@ -230,7 +232,7 @@
     st.flash = "";
     setHash("#m-" + encodeURIComponent(m.id));
     renderSide();
-    if (!(opts && opts.keepScroll)) view.scrollIntoView({ block: "start" });
+    if (!(opts && opts.keepScroll)) toMain();
   }
 
   // 체텔의 응답: 메모 옆에 따로. 연결 제안은 수락해야 링크가 돼요.
@@ -273,6 +275,7 @@
         <p class="lt-form-msg" id="mz-umsg" role="status"></p>
       </form>`;
     renderSide();
+    toMain();
     $("#mz-secret").focus();
   }
   function openCompose(d) {
@@ -336,7 +339,7 @@
     refreshForm();
     setHash(edit ? "#m-" + encodeURIComponent(edit.id) : "#mn");
     renderSide();
-    view.scrollIntoView({ block: "start" });
+    toMain();
     $(edit ? "#mz-body" : "#mz-title").focus();
   }
   const GUIDES = {
@@ -461,7 +464,7 @@
       ${(() => { const refs = refsFor(items); return refs.length ? `<section class="mz-sec"><h4>참고문헌</h4><ol class="mz-refs">${refs.map(r => `<li>${esc(r)}</li>`).join("")}</ol></section>` : ""; })()}`;
     setHash("#mo-" + encodeURIComponent(h.id));
     renderSide();
-    view.scrollIntoView({ block: "start" });
+    toMain();
   }
   function apa(p) { return `${p.authors || ""}${p.year ? ` (${p.year}).` : "."} ${p.title}.${p.journal ? " " + p.journal + "." : ""}${p.doi ? " https://doi.org/" + p.doi : ""}`.trim(); }
   function refsFor(items) {
@@ -512,6 +515,7 @@
         <div class="kwcloud">${noEntry.map(u => `<span class="kwbtn static">${esc(u.kw)}<small>${u.ids.map(esc).join(" ")}</small></span>`).join("")}</div></section>` : ""}`;
     setHash("#mi");
     renderSide();
+    toMain();
   }
 
   // ---------- 체텔의 응답 모아 보기 ----------
@@ -525,6 +529,7 @@
         : `<p class="muted">기다리는 응답이 없어요. 새 메모를 쓰면 다음 날 아침 체텔이 응답을 달아요.</p>`}`;
     setHash("#memos");
     renderSide();
+    toMain();
   }
 
   // 상자 뒤적이기: 한동안 안 본 메모를 하나 꺼내 지금의 생각과 견주게 해요.
