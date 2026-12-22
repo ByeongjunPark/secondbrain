@@ -220,7 +220,7 @@
         </section>
         <div class="mz-actions">
           ${m.kind === "구조" ? `<button type="button" class="btn primary" data-outline="${esc(m.id)}">개요 펼치기</button>` : ""}
-          ${on() ? `<button type="button" class="btn${m.kind === "구조" ? "" : " primary"}" data-compose="branch" data-ref="${esc(m.id)}">이 생각에 이어 쓰기</button>
+          ${on() ? `<button type="button" class="btn${m.kind === "구조" ? "" : " primary"}" data-compose="branch" data-ref="${esc(m.id)}">${m.kind === "구조" ? "이 질문 아래에 쓰기" : "이 생각에 이어 쓰기"}</button>
           ${hubOf(m) && !inOutline(hubOf(m), m.id) ? `<button type="button" class="btn" data-add-outline="${esc(m.id)}" data-hub="${esc(hubOf(m).id)}" data-back="memo">허브 ${esc(hubOf(m).id)} 개요에 넣기</button>` : ""}
           <button type="button" class="btn" data-edit="${esc(m.id)}">${hubEmpty ? "연구 질문 쓰기" : "고치기"}</button>` : ""}
           <button type="button" class="btn" data-copy-memo="${esc(m.id)}">링크 복사</button>

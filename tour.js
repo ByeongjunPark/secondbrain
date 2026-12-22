@@ -29,7 +29,7 @@
     { view: "memos", sel: "#tab-memos", t: "이제 내 차례: 병준의 메모상자", d: "여기서부터는 내가 쓰는 손이에요. 루만처럼 메모를 쌓아 연구 주제로 키워요." },
     { view: "memos", home: true, sel: ".mz-flow", t: "메모가 연구 주제가 되는 흐름", d: "① 쓰기: 걸린 생각 하나를 내 말로.\n② 이어 쓰기: 가지를 치며 생각을 밀고 나가요.\n③ 체텔이 흔들기: 다음 날 먼 연결, 긴장, 질문이 달려요.\n④ 허브에 모으기: 연구 질문 아래 개요로 펼쳐요." },
     { view: "memos", sel: "#mz-new", t: "새 메모 쓰기", d: "① 어디에 이어 쓸지 골라요(허브나 내 메모).\n② 한 줄 요지와 메모를 써요. 요약 말고, 내 생각과 부딪히는 곳을.\n③ 「상자에 꽂기」를 누르면 번호(1a, 1a1…)가 저절로 붙어요." },
-    { view: "memos", home: true, sel: ".mz-hubs", t: "연구 허브", d: "연구 질문 하나에 허브 하나예요.\n① 「여기에 쓰기」로 그 질문 아래 메모를 쌓아요.\n② 「개요 펼치기」로 글의 차례를 보고, 「글 뼈대로 복사」로 참고문헌까지 가져가요." },
+    { view: "memos", home: true, sel: ".mz-hubs", t: "연구 허브", d: "연구 질문 하나에 허브 하나예요.\n① 허브를 열어 「이 질문 아래에 쓰기」로 그 질문 아래 메모를 쌓아요.\n② 「개요 펼치기」로 글의 차례를 보고, 「글 뼈대로 복사」로 참고문헌까지 가져가요." },
     { view: "memos", sel: "#mz-tree", t: "메모 줄기", d: "1, 1a, 1a1처럼 가지가 들여쓰기로 보여요. 가지가 깊어지는 곳이 생각이 자라는 곳이에요." },
     { view: "memos", sel: "#mz-inbox", t: "체텔의 응답", d: "새 메모에 다음 날 아침 연결, 먼 연결, 긴장, 질문이 달려요.\n① 연결은 「수락해서 잇기」를 눌러야 링크가 돼요.\n② 질문에는 「메모로 답하기」로 다음 생각을 써요." },
     { view: "memos", sel: "#mz-shuffle", t: "상자 뒤적이기", d: "오래된 메모를 하나 꺼내 지금 생각과 견줘요. 루만이 말한 '상자와의 대화'예요." },
@@ -95,8 +95,11 @@
       if (target) {
         const r = target.getBoundingClientRect(), narrow = innerWidth < 640;
         // 휴대폰에서는 말풍선이 아래를 덮으니, 대상을 화면 위쪽에 두어요.
-        const want = narrow ? 70 : Math.max(70, (innerHeight - Math.min(r.height, innerHeight * .6)) / 2 - 60);
-        window.scrollBy({ top: r.top - want, behavior: "smooth" });
+        let want = narrow ? 70 : Math.max(70, (innerHeight - Math.min(r.height, innerHeight * .6)) / 2 - 60);
+        // 목록의 검색·필터 막대는 화면 위에 붙어 있어서, 그 아래로 대상을 내려요.
+        const bar = document.querySelector("#view-list:not([hidden]) .controls");
+        if (bar && !bar.contains(target) && !target.contains(bar)) want = Math.max(want, bar.offsetHeight + 20);
+        window.scrollBy({ top: r.top - want, behavior: "instant" });
       }
       place(); setTimeout(place, 420);
       root.querySelector('[data-tour="next"]').focus({ preventScroll: true });
