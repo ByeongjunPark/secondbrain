@@ -23,7 +23,7 @@
   const SB_JONG = SC >= 0xAC00 && SC <= 0xD7A3 ? (SC - 0xAC00) % 28 !== 0 : false;
   const SENDER_I = SENDER + (SB_JONG ? "이" : "가");
   const hEl = document.querySelector(".lt-h"); if (hEl) hEl.textContent = `${SENDER}${SB_JONG ? "과" : "와"}의 서신`;
-  const st = { letters: [], raw: [], view: "letters", newestFirst: true, loaded: false, error: "" };
+  const st = { letters: [], raw: [], view: "letters", newestFirst: true, loaded: false, error: "", stances: new Map(), history: [] };
 
   const splitItems = (v) => String(v || "").split(/\s*[;\n]\s*/).map(x => x.trim()).filter(x => x && !/^없음/.test(x));
   const NONE_RE = /^\s*(없음|-)?\s*(\(.*\))?\s*$/;
@@ -46,9 +46,12 @@
       l.stanceConfs = splitItems(l.stanceConf).map(x => {
         const m = x.match(/^(.*?)\s*[=:]\s*([1-5](?:\.\d+)?)\s*$/);
         if (!m) return null;
-        const key = m[1].trim(), id = key.replace(/\s*[(（].*$/, "").trim() || key;
+        // 관점은 번호로 묶어요. "관점1", "관점 1", 오타("관좐1")가 섞여도 같은 선이 되게
+        const key = m[1].trim(), head = key.replace(/\s*[(（].*$/, "").trim() || key;
+        const num = (head.match(/(\d+)\s*$/) || [])[1];
         const nm = (key.match(/[(（]([^)）]+)[)）]/) || [])[1];
-        return { id, name: nm ? nm.trim() : id, v: parseFloat(m[2]) };
+        const id = num ? String(+num) : head;
+        return { id, num: num ? +num : null, name: nm ? nm.trim() : head, v: parseFloat(m[2]) };
       }).filter(Boolean);
       l.chars = String(l.letter || "").replace(/\s+/g, "").length;
       return l;
@@ -70,6 +73,54 @@
       } catch (e) { lastErr = e; }
     }
     throw lastErr || new Error("no source");
+  }
+
+  // ---------- 관점 사전과 관점 이력 ----------
+  // 「관점」: 관점마다 지금의 정의. 「관점 이력」: 편지마다 그 관점의 뜻, 확신도, 바뀐 이유, 확신도 기준 적용 점수.
+  // 머리글 이름으로 열을 찾아서, 열 순서가 바뀌어도 읽혀요. 못 읽으면 그래프만 보여요.
+  const ST_FIELDS = {
+    "관점 번호": "num", "짧은 이름": "name", "지금의 정의": "def", "처음 나온 편지": "first",
+    "현재 확신도": "conf", "기준 적용 점수": "rubric", "마지막으로 바뀐 편지": "lastChanged",
+    "이전 이름": "oldNames", "고칠 조건": "revise", "상태": "status"
+  };
+  const HI_FIELDS = {
+    "편지 번호": "letter", "관점 번호": "num", "그 편지에서의 이름": "name", "그 편지 시점의 뜻": "def",
+    "확신도": "conf", "변화": "change", "무엇이 왜 바뀌었나": "why", "근거 논문 DOI": "dois",
+    "뜻의 출처": "source", "확신도 근거": "evidence", "기준 적용 점수": "rubric", "기준 적용 이유": "rubricWhy"
+  };
+  function rowsBy(rows, fields) {
+    if (!rows.length) return [];
+    const head = rows[0].map(h => fields[String(h).trim()] || null);
+    if (!head.includes("num")) throw new Error("no 관점 번호 column");
+    return rows.slice(1).map(r => {
+      const o = {}; head.forEach((k, j) => { if (k) o[k] = String(r[j] ?? "").replace(/\r\n?/g, "\n").trim(); });
+      return o;
+    }).filter(o => /\d/.test(o.num || ""));
+  }
+  async function loadTab(gid, fallback, fields) {
+    const sources = [];
+    if (CFG.SHEET_ID && gid) sources.push(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/gviz/tq?tqx=out:csv&headers=1&gid=${encodeURIComponent(gid)}`);
+    if (fallback) sources.push(fallback);
+    for (const url of sources) {
+      try { const list = rowsBy(SB.parseCSV(await SB.fetchText(url)), fields); if (list.length) return list; } catch {}
+    }
+    return [];
+  }
+  const toNum = (v) => { const n = parseFloat(String(v || "").replace(/[^\d.]/g, "")); return isFinite(n) ? n : null; };
+  async function loadStances() {
+    const [defs, hist] = await Promise.all([
+      loadTab(CFG.STANCES_GID, CFG.STANCES_FALLBACK_CSV, ST_FIELDS),
+      loadTab(CFG.STANCE_HISTORY_GID, CFG.STANCE_HISTORY_FALLBACK_CSV, HI_FIELDS)
+    ]);
+    const map = new Map();
+    defs.forEach(d => {
+      const n = parseInt(d.num.replace(/\D/g, ""), 10); if (!n) return;
+      map.set(String(n), { ...d, n, conf: toNum(d.conf), rubric: toNum(d.rubric), first: toNum(d.first), lastChanged: toNum(d.lastChanged) });
+    });
+    st.stances = map;
+    st.history = hist.map(h => ({ ...h, n: parseInt(String(h.num).replace(/\D/g, ""), 10), letterN: parseInt(String(h.letter).replace(/\D/g, ""), 10), conf: toNum(h.conf), rubric: toNum(h.rubric),
+      doiList: [...new Set((String(h.dois || "").match(/10\.\d{4,9}\/[^\s,;)\]]+/g) || []).map(SB.normDoi))] }))
+      .filter(h => h.n && h.letterN).sort((a, b) => a.n - b.n || a.letterN - b.letterN);
   }
 
   // ---------- 논문 잇기 ----------
@@ -255,8 +306,17 @@
     const c = new Map(); st.letters.forEach(l => l.kind && c.set(l.kind, (c.get(l.kind) || 0) + 1));
     return c.size ? `<div class="kind-sum">${[...c.entries()].map(([k, n]) => `<span class="kind k-${KIND_CLASS[k] || "x"}">${esc(k)} <b>${n}</b></span>`).join("")}</div>` : "";
   }
-  // 관점별 선 색 (갈래 색과 겹치지 않게 따로)
+  // 관점별 선 색 (갈래 색과 겹치지 않게 따로). 관점 번호에 색을 묶어 그래프와 관점 사전이 같은 색을 써요.
   const LINE_COLORS = ["#e8c872", "#4fd1b0", "#b39cff", "#f5b056", "#ff8fa3", "#7cc4ff"];
+  const stanceColor = (id) => { const n = parseInt(id, 10); return LINE_COLORS[n ? ((n - 1) % (LINE_COLORS.length - 1)) + 1 : 1]; };
+  // 관점 번호 → 보여 줄 이름: 「관점」 탭의 짧은 이름, 없으면 가장 최근 편지에 적힌 이름
+  function stanceNames() {
+    const names = new Map();
+    st.letters.forEach(l => l.stanceConfs.forEach(sc => names.set(sc.id, sc.name)));
+    st.stances.forEach((d, id) => { if (d.name) names.set(id, d.name); });
+    return names;
+  }
+  const rubricOf = (id, letterN) => { const h = st.history.find(x => String(x.n) === id && x.letterN === letterN); return h ? h.rubric : null; };
   function lineChart() {
     const letters = st.letters;
     if (!letters.some(l => l.conf || l.stanceConfs.length)) return "";
@@ -266,25 +326,121 @@
     const y = (c) => T + (5 - c) / 4 * (H - T - B);
     const grid = [1, 2, 3, 4, 5].map(c => `<line x1="${L}" x2="${W - R}" y1="${y(c)}" y2="${y(c)}" class="g"/><text x="${L - 10}" y="${y(c) + 4}" class="ax" text-anchor="end">${c}</text>`).join("");
     const xs = letters.map(l => `<text x="${x(l.n)}" y="${H - 8}" class="ax" text-anchor="middle">${esc(l.no)}</text>`).join("");
-    // 관점별 선
-    const ids = [], names = new Map(), series = new Map();
+    // 관점별 선 (번호로 묶음)
+    const ids = [], series = new Map(), names = stanceNames();
     letters.forEach(l => l.stanceConfs.forEach(sc => {
       if (!series.has(sc.id)) { series.set(sc.id, []); ids.push(sc.id); }
-      series.get(sc.id).push({ n: l.n, v: sc.v }); names.set(sc.id, sc.name);
+      series.get(sc.id).push({ n: l.n, v: sc.v });
     }));
-    const lines = ids.map((id, i) => {
-      const c = LINE_COLORS[(i + 1) % LINE_COLORS.length], pts = series.get(id);
-      return `${pts.length > 1 ? `<polyline points="${pts.map(p => `${x(p.n)},${y(p.v)}`).join(" ")}" class="ln2" style="stroke:${c}"/>` : ""}${pts.map(p => `<circle cx="${x(p.n)}" cy="${y(p.v)}" r="4" class="pt2" style="fill:${c}"><title>${esc(names.get(id))} ${p.v}</title></circle>`).join("")}`;
+    ids.sort((a, b) => (parseInt(a, 10) || 99) - (parseInt(b, 10) || 99));
+    const label = (id) => /^\d+$/.test(id) ? `관점 ${id}` : id;
+    let anyRubricGap = false;
+    const lines = ids.map(id => {
+      const c = stanceColor(id), pts = series.get(id), def = (st.stances.get(id) || {}).def || "";
+      const rings = pts.map(p => { const r = rubricOf(id, p.n); if (r == null || r === p.v) return ""; anyRubricGap = true;
+        return `<circle cx="${x(p.n)}" cy="${y(r)}" r="5" class="pt3" style="stroke:${c}"><title>${esc(label(id))} 편지 ${p.n}: 기준 적용 점수 ${r} (체텔 ${p.v})</title></circle>`; }).join("");
+      return `${pts.length > 1 ? `<polyline points="${pts.map(p => `${x(p.n)},${y(p.v)}`).join(" ")}" class="ln2" style="stroke:${c}"/>` : ""}${rings}${pts.map(p => `<circle cx="${x(p.n)}" cy="${y(p.v)}" r="4" class="pt2" style="fill:${c}"><title>${esc(label(id))} · ${esc(names.get(id) || "")} = ${p.v}${def ? "\n" + esc(def) : ""}</title></circle>`).join("")}`;
     }).join("");
     const pts = letters.filter(l => l.conf);
     const path = pts.length > 1 ? `<polyline points="${pts.map(l => `${x(l.n)},${y(l.conf)}`).join(" ")}" class="ln"/>` : "";
     const dots = pts.map(l => `<g class="pt" data-goto-letter="${l.n}" tabindex="0" role="button" aria-label="편지 ${esc(l.no)}, 전체 확신도 ${l.conf}"><circle cx="${x(l.n)}" cy="${y(l.conf)}" r="6"/></g>`).join("");
-    const legend = `<div class="mc-legend"><span><i style="background:${LINE_COLORS[0]}"></i>전체 확신도</span>${ids.map((id, i) => `<span><i style="background:${LINE_COLORS[(i + 1) % LINE_COLORS.length]}"></i>${esc(id)}${names.get(id) !== id ? ` · ${esc(names.get(id))}` : ""}</span>`).join("")}</div>`;
-    return `<figure class="mind-chart">
-      <figcaption>확신도 추이 <span>전체와 관점별, 1~5</span></figcaption>
-      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="편지 번호에 따른 확신도 변화">${grid}${xs}${lines}${path}${dots}</svg>
-      ${legend}
-    </figure>`;
+    const legend = `<div class="mc-legend"><span><i style="background:${LINE_COLORS[0]}"></i>전체 확신도</span>${ids.map(id => `<button type="button" class="linkish mc-st" data-goto-stance="${esc(id)}" title="관점 사전에서 뜻 보기"><i style="background:${stanceColor(id)}"></i>${esc(label(id))} · ${esc(names.get(id) || "")}</button>`).join("")}</div>`;
+    return `<div class="mind-chart-row">
+      <figure class="mind-chart">
+        <figcaption>확신도 추이 <span>전체와 관점별, 1~5. 관점 이름을 누르면 아래 관점 사전으로 가요</span></figcaption>
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="편지 번호에 따른 확신도 변화">${grid}${xs}${lines}${path}${dots}</svg>
+        ${legend}
+        ${anyRubricGap ? `<p class="mc-note"><i class="ring"></i>속이 빈 원은 아래 기준으로 다시 매긴 점수가 체텔의 점수와 다른 곳이에요.</p>` : ""}
+      </figure>
+      ${rubricBox()}
+    </div>`;
+  }
+  // 확신도 기준표. 점수마다 근거의 상태를 묶어 둬요.
+  const RUBRIC = [
+    [1, "추론뿐", "근거 논문 없이 체텔의 추론만 있음"],
+    [2, "간접 근거", "다른 맥락의 연구나 초록만 읽은 논문 1편"],
+    [3, "직접 근거 1편", "그 주장을 직접 다룬 연구 1편을 원문으로 확인"],
+    [4, "여러 연구가 같은 방향", "서로 다른 연구 여러 편이 같은 쪽을 가리킴"],
+    [5, "반대 근거도 검토", "반대 근거까지 검토하고도 유지함"]
+  ];
+  function rubricBox() {
+    return `<aside class="mind-chart rubric" aria-label="확신도 기준">
+      <figcaption>확신도 기준 <span>점수는 근거의 상태를 뜻해요</span></figcaption>
+      <ol class="rb">${RUBRIC.map(([n, k, d]) => `<li><b>${n}</b><span><strong>${k}</strong>${d}</span></li>`).join("")}</ol>
+      <p class="muted small">2026-12-22부터 쓰는 기준이에요. 편지 1~6의 점수는 체텔이 기준 없이 매긴 값이라 고치지 않고, 기준으로 다시 매긴 점수와 이유를 관점 이력에 따로 적었어요.</p>
+    </aside>`;
+  }
+  // 근거 논문: 사이트에 있는 논문이면 카드로, 없으면 DOI 주소로
+  function refLinks(dois) {
+    return dois.map(d => {
+      const p = SB.byDoi && SB.byDoi.get(d.toLowerCase());
+      if (p) return `<button type="button" class="ref" data-open="${p._i}" title="${esc(p.title)}">${esc(SB.shortAuthors(p.authors).split(",")[0])}${p.year ? ` (${esc(p.year)})` : ""}</button>`;
+      return `<a class="ref" href="https://doi.org/${encodeURI(d)}" target="_blank" rel="noopener">${esc(d)}</a>`;
+    }).join("");
+  }
+  const CHANGE_CLASS = { "세움": "new", "지킴": "keep", "넓힘": "widen", "고침": "revise", "뜻 바뀜": "flip", "내려놓음": "drop" };
+  // 관점 사전: 관점마다 지금의 뜻, 처음과 마지막 변화, 고칠 조건, 그리고 편지별 이력
+  function stanceSection() {
+    const names = stanceNames();
+    const ids = [...new Set([...st.stances.keys(), ...st.letters.flatMap(l => l.stanceConfs.map(sc => sc.id))])]
+      .sort((a, b) => (parseInt(a, 10) || 99) - (parseInt(b, 10) || 99));
+    if (!ids.length) return "";
+    const letterDate = new Map(st.letters.map(l => [l.n, l.date]));
+    const cards = ids.map(id => {
+      const d = st.stances.get(id) || {}, c = stanceColor(id);
+      const hist = st.history.filter(h => String(h.n) === id);
+      const lastU = [...st.letters].reverse().map(l => l.stanceConfs.find(sc => sc.id === id)).find(Boolean);
+      const conf = d.conf ?? (lastU ? lastU.v : null);
+      const meaningShifts = hist.filter(h => h.change === "뜻 바뀜").map(h => h.letterN);
+      const firstConf = hist.length ? hist[0].conf : null, lastConf = hist.length ? hist[hist.length - 1].conf : null;
+      const gaps = hist.filter(h => h.rubric != null && h.conf != null && h.rubric !== h.conf).length;
+      const sumBits = [`${hist.length}통`];
+      if (meaningShifts.length) sumBits.push(`뜻 바뀜: 편지 ${meaningShifts.join(", ")}`);
+      if (firstConf != null && lastConf != null) sumBits.push(firstConf === lastConf ? `확신도 ${lastConf} 그대로` : `확신도 ${firstConf} → ${lastConf}`);
+      if (gaps) sumBits.push(`기준과 다른 점수 ${gaps}곳`);
+      let prevDef = "";
+      const rows = hist.map((h, i) => {
+        const prev = i ? hist[i - 1] : null;
+        const confTxt = h.conf != null ? (prev && prev.conf != null && prev.conf !== h.conf ? `${prev.conf} → ${h.conf}` : `${h.conf}`) : "–";
+        const nameDiff = h.name && d.name && h.name !== d.name && (!prev || prev.name !== h.name);
+        const defHtml = h.def ? `<p class="sh-def">${esc(h.def)}</p>` : `<p class="sh-def same">이 편지에서 뜻을 다시 적지 않았어요${prevDef ? ". 앞 편지의 뜻 그대로예요" : ""}.</p>`;
+        if (h.def) prevDef = h.def;
+        const rb = h.rubric != null ? `<span class="sh-rb${h.conf != null && h.rubric !== h.conf ? " diff" : ""}">기준 적용 ${h.rubric}</span>` : "";
+        return `<li class="sh ch-${CHANGE_CLASS[h.change] || "x"}">
+          <div class="sh-head">
+            <button type="button" class="linkish" data-goto-letter="${h.letterN}">편지 ${h.letterN}</button>
+            ${letterDate.get(h.letterN) ? `<time>${esc(letterDate.get(h.letterN))}</time>` : ""}
+            ${h.change ? `<span class="kind k-${CHANGE_CLASS[h.change] || "x"}">${esc(h.change)}</span>` : ""}
+            <span class="sh-conf">체텔 확신도 <b>${confTxt}</b></span>${rb}
+          </div>
+          ${nameDiff ? `<p class="sh-name">이 편지에서 쓴 이름: ${esc(h.name)}</p>` : ""}
+          ${defHtml}
+          <dl class="sh-dl">
+            ${has(h.why) ? `<div><dt>무엇이 왜</dt><dd>${linkify(esc(h.why), paperIndex())}</dd></div>` : ""}
+            ${h.doiList.length ? `<div><dt>근거 논문</dt><dd class="refs">${refLinks(h.doiList)}</dd></div>` : ""}
+            ${has(h.evidence) ? `<div><dt>확신도 근거</dt><dd>${esc(h.evidence)}</dd></div>` : ""}
+            ${has(h.rubricWhy) ? `<div><dt>기준 적용 이유</dt><dd>${esc(h.rubricWhy)}</dd></div>` : ""}
+            ${has(h.source) ? `<div><dt>뜻의 출처</dt><dd class="muted">${esc(h.source)}</dd></div>` : ""}
+          </dl>
+        </li>`;
+      }).join("");
+      return `<article class="st-card" id="st-${esc(id)}" style="--c:${c}">
+        <header class="st-head">
+          <span class="st-no">관점 ${esc(id)}</span>
+          <h4>${esc(names.get(id) || "")}</h4>
+          ${confDots(conf)}
+          ${d.rubric != null ? `<span class="sh-rb${conf != null && d.rubric !== conf ? " diff" : ""}">기준 적용 ${d.rubric}</span>` : ""}
+          ${d.status && d.status !== "붙듦" ? `<span class="kind k-x">${esc(d.status)}</span>` : ""}
+        </header>
+        ${d.def ? `<p class="st-def">${esc(d.def)}</p>` : `<p class="st-def muted">아직 이 관점의 뜻이 「관점」 탭에 적혀 있지 않아요.</p>`}
+        <p class="st-meta">${d.first ? `편지 ${d.first}에서 처음 나옴` : ""}${d.lastChanged ? ` · 마지막으로 바뀐 편지 ${d.lastChanged}` : ""}${has(d.oldNames) ? ` · 이전 이름: ${esc(d.oldNames)}` : ""}</p>
+        ${has(d.revise) ? `<p class="st-rev"><b>이럴 때 고쳐요</b> ${esc(d.revise)}</p>` : ""}
+        ${hist.length ? `<details class="st-hist"><summary>편지별 이력 <span>${sumBits.join(" · ")}</span></summary><ol>${rows}</ol></details>` : ""}
+      </article>`;
+    }).join("");
+    return `<h3 class="mind-h" id="stances">관점 사전 <span>각 관점이 지금 무슨 뜻인지, 편지마다 어떻게 바뀌었는지</span></h3>
+      <p class="mind-note">정의 문장과 이력은 편지 원문, 「편지」 탭의 기록, 체텔의 생각 기록을 읽고 정리한 거예요. 편지에 적혀 있지 않은 것은 그렇다고 적었어요.</p>
+      <div class="st-list">${cards}</div>`;
   }
   // 분포 막대: [이름, 수, 클래스]
   function distBars(title, sub, rows, empty) {
@@ -378,6 +534,7 @@
         ${stat("다룬 이론 갈래", m.br.size, "갈래")}
       </div>
       ${lineChart()}
+      ${stanceSection()}
       <div class="mind-two">
         ${distBars("변화 유형 분포", "편지마다 하나", KIND_ORDER.map(k => [k, m.kinds.get(k) || 0, "k-" + (KIND_CLASS[k] || "x")]).filter(r => r[1] || ["기준선", "지킴", "넓힘", "고침"].includes(r[0])), "아직 기록이 없어요.")}
         ${distBars("답장에 대한 태도", noReply ? `답장 없이 쓴 편지 ${noReply}통은 뺌` : "선생님 답장을 받은 편지만", attRows, "아직 답장을 받고 쓴 편지가 없어요.")}
@@ -403,6 +560,7 @@
               ${item("남은 긴장·미해결 질문", l.tension, ay)}
               ${item("생각의 변화", l.change, ay)}
               ${r.branches.list.length ? `<div class="q-item"><dt>다룬 이론 갈래</dt><dd class="chips">${r.branches.list.map(b => `<span class="badge br" style="--c:${SB.branchColor(b)}">${esc(b)}</span>`).join("")}</dd></div>` : ""}
+              ${l.stanceConfs.length ? `<div class="q-item"><dt>관점별 확신도</dt><dd class="chips">${l.stanceConfs.map(sc => `<button type="button" class="cpt st-chip" data-goto-stance="${esc(sc.id)}" style="--c:${stanceColor(sc.id)}">${/^\d+$/.test(sc.id) ? "관점 " + esc(sc.id) : esc(sc.id)} · ${esc(stanceNames().get(sc.id) || sc.name)} <b>${sc.v}</b></button>`).join("")}</dd></div>` : ""}
               ${l.conceptList.length ? `<div class="q-item"><dt>새 개념</dt><dd class="chips">${l.conceptList.map(c => `<span class="cpt">${esc(c)}</span>`).join("")}</dd></div>` : ""}
             </dl>
             ${l.reply ? `<p class="mind-reply">이 편지에 병준의 답장을 받음${l.replyDate ? ` · ${esc(l.replyDate)}` : ""}</p>` : ""}
@@ -441,6 +599,13 @@
     const el = document.getElementById("l" + n);
     if (el) { el.scrollIntoView({ behavior: "smooth", block: "start" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); }
     history.replaceState(null, "", "#l" + n);
+  }
+  function gotoStance(id) {
+    setSub("mind", false);
+    const el = document.getElementById("st-" + id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600);
   }
   function gotoMind(n) {
     setSub("mind", false);
@@ -522,6 +687,8 @@
     if (lv) { setSub(lv.dataset.lview); history.replaceState(null, "", lv.dataset.lview === "mind" ? "#mind" : "#letters"); return; }
     const gl = e.target.closest("[data-goto-letter]");
     if (gl) { e.preventDefault(); gotoLetter(gl.dataset.gotoLetter); return; }
+    const gs = e.target.closest("[data-goto-stance]");
+    if (gs) { gotoStance(gs.dataset.gotoStance); return; }
     const gm = e.target.closest("[data-goto-mind]");
     if (gm) { gotoMind(gm.dataset.gotoMind); return; }
     if (e.target.closest("#lt-order")) { st.newestFirst = !st.newestFirst; renderIndex(); renderLetters(); return; }
@@ -553,7 +720,7 @@
   }
   SB.onLettersShow = () => { if (st.loaded) applyHash(); };
 
-  load().then(letters => { st.letters = letters; })
+  Promise.all([load(), loadStances().catch(() => {})]).then(([letters]) => { st.letters = letters; })
     .catch(() => { st.error = "편지를 불러오지 못했어요. 시트가 링크 공유로 열려 있는지 확인해 주세요."; })
     .finally(() => {
       st.loaded = true; render();

@@ -10,6 +10,11 @@ window.SECOND_BRAIN_CONFIG = {
   // 세컨브레인과 주고받는 편지를 쌓는 탭(「편지」)의 번호와, 시트를 못 읽을 때 대신 읽을 파일
   LETTERS_GID: "1045444628",
   LETTERS_FALLBACK_CSV: "data/letters.csv",
+  // 체텔의 관점 사전(「관점」 탭: 관점마다 지금의 정의)과 편지별 관점 이력(「관점 이력」 탭)
+  STANCES_GID: "1068464559",
+  STANCES_FALLBACK_CSV: "data/stances.csv",
+  STANCE_HISTORY_GID: "2115471096",
+  STANCE_HISTORY_FALLBACK_CSV: "data/stance_history.csv",
   // 편지를 쓰는 세컨브레인의 이름. 루만이 메모 상자(Zettelkasten)를 대화 상대로 삼았던 데서 따옴
   LETTER_SENDER: "체텔",
   // 사이트에서 쓴 답장을 시트에 적는 Apps Script 웹앱 주소 (apps-script/reply.gs 를 배포해서 나온 /exec 주소)
@@ -41,7 +46,7 @@ window.SECOND_BRAIN_CONFIG = {
   var OWNER_SHEET_ID = "1MsZNxtmnGinANATFxbN5xqUlxBFsIP_agub3S_FKfzs";
   if (!c || c.SHEET_ID !== OWNER_SHEET_ID) return;
   if ((c.OWNER_HOSTS || []).indexOf(location.hostname) !== -1) return;
-  ["SHEET_ID", "REPLY_ENDPOINT", "FALLBACK_CSV", "LETTERS_FALLBACK_CSV", "NOTES_FALLBACK_CSV", "SCHOLARS_FALLBACK_CSV", "CONCEPTS_FALLBACK_CSV"]
+  ["SHEET_ID", "REPLY_ENDPOINT", "FALLBACK_CSV", "LETTERS_FALLBACK_CSV", "STANCES_FALLBACK_CSV", "STANCE_HISTORY_FALLBACK_CSV", "NOTES_FALLBACK_CSV", "SCHOLARS_FALLBACK_CSV", "CONCEPTS_FALLBACK_CSV"]
     .forEach(function (k) { c[k] = ""; });
   c.SETUP_NEEDED = true;
   c.SETUP_MESSAGE = "config.js에 내 시트 ID와 Apps Script 주소를 넣어 주세요. 지금은 체텔 원본의 설정 그대로라 데이터를 불러오지 않아요.";
