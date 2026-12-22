@@ -33,6 +33,10 @@ window.SECOND_BRAIN_CONFIG = {
   TRASH_GID: "1497020109",
   // 사이트에서 올린 원문 PDF 기록(「원문 PDF」 탭). 파일은 Drive 비공개 폴더에 있고, 여기엔 어느 논문의 PDF인지만 적혀요.
   PDF_GID: "1135829737",
+  // 병준이 직접 쓰는 루만식 메모상자: 메모(「메모상자」), 키워드 색인(「메모 색인」), 체텔이 다는 응답(「체텔의 메모 응답」)
+  MEMOS_GID: "731505201",
+  MEMO_INDEX_GID: "731505202",
+  MEMO_RESP_GID: "731505203",
   TITLE: "체텔의 머릿속",
   // 위 SHEET_ID(박병준의 시트)를 읽어도 되는 주소. Fork한 사이트에서는 SHEET_ID를 내 것으로 바꾸면 이 검사를 건너뛰어요.
   OWNER_HOSTS: ["byeongjunpark.github.io", "localhost"],

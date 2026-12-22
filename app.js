@@ -409,6 +409,10 @@
       return { ok: false, msg: DEL_ERR[err] || DEL_ERR.server };
     }
   };
+  SB.post = post;
+  SB.secret = () => ls.get(SECRET_KEY);
+  // 비밀 문구가 틀렸거나 잠겼다는 답을 받으면 이 기기의 문구를 지우고 잠금 칸을 다시 그려요.
+  SB.adminReset = () => { ls.set(SECRET_KEY, ""); renderAdmin(); };
   SB.reloadClean = () => { history.replaceState(null, "", location.pathname + location.search); location.reload(); };
   function renderAdmin(msg, cls) {
     const box = $("#admin-lock"); if (!box) return;
@@ -613,6 +617,7 @@
       ${SECTIONS.filter(([k]) => p[k]).map(([k, label, cls]) => `
         <section class="sec${cls ? " " + cls : ""}"><h3>${label}</h3><p>${k !== "scope" && SB.termLinkify ? SB.termLinkify(esc(p[k])) : esc(p[k])}</p></section>${k === "results" ? resultsTableHTML(p.resultsTable) : ""}`).join("")}
       ${pdfSectionHTML(p)}
+      ${SB.memoPaperHTML ? SB.memoPaperHTML(p) : ""}
       ${lineage}${desc}
       <div class="d-actions">
         ${p.doi ? `<a class="btn primary" href="${doiUrl(p.doi)}" target="_blank" rel="noopener">원문 보기</a>` : ""}
@@ -651,7 +656,7 @@
   SB.refreshDetailTerms = () => { const d = $("#detail"); if (d.open && SB.detailPaper) { const y = d.scrollTop; openDetail(SB.detailPaper); d.scrollTop = y; } };
 
   // ---------- 보기 전환 ----------
-  const VIEWS = ["graph", "list", "letters", "notes", "scholars"];
+  const VIEWS = ["graph", "list", "letters", "notes", "scholars", "memos"];
   function setView(v) {
     if (!VIEWS.includes(v)) v = "graph";
     document.querySelectorAll(".views [data-view]").forEach(b => b.setAttribute("aria-selected", b.dataset.view === v));
@@ -660,6 +665,7 @@
     if (v === "letters" && SB.onLettersShow) SB.onLettersShow();
     if (v === "notes" && SB.onNotesShow) SB.onNotesShow();
     if (v === "scholars" && SB.onScholarsShow) SB.onScholarsShow();
+    if (v === "memos" && SB.onMemosShow) SB.onMemosShow();
     try { localStorage.setItem("sb-view", v); } catch (_) {}
   }
   SB.setView = setView;
@@ -718,6 +724,7 @@
   if (/^#(letters|mind|l\d+)$/.test(location.hash)) initial = "letters";
   if (/^#(notes|n-.+)$/.test(location.hash)) initial = "notes";
   if (/^#(scholars|s-.+)$/.test(location.hash)) initial = "scholars";
+  if (/^#(memos|m-.+|mi-.+|mo-.+)$/.test(location.hash)) initial = "memos";
   setView(VIEWS.includes(initial) ? initial : "graph");
   renderAdmin();
 

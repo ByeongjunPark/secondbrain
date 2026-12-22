@@ -25,6 +25,11 @@
  * - 「원문 PDF」 탭에 한 줄(올린 날짜, DOI, 제목, 파일 ID, 크기, 상태 "대기")을 적어요.
  *   다음 날 아침 루틴이 이 줄을 보고 원문을 읽어 요약을 고친 뒤 상태를 "반영함"으로 바꿔요.
  * - 처음 한 번은 편집기에서 setupPdfFolder 를 실행해 Drive 권한을 승인해 주세요.
+ *
+ * 병준의 메모상자 (action: "memo_save", "memo_decide")
+ * - 같은 비밀 문구가 맞을 때만 시트 「메모상자」 탭에 메모를 쓰거나 고쳐요. 번호는 폴게첼 규칙으로 이 스크립트가 정해요.
+ * - 「메모 색인」 탭에 색인어별 진입 메모를 적고, 「체텔의 메모 응답」 탭의 연결 제안을 수락하거나 넘겨요.
+ * - 메모는 지우지 않아요. 아침 루틴(체텔)은 「체텔의 메모 응답」 탭에만 적어요.
  */
 const SHEET_ID = "1MsZNxtmnGinANATFxbN5xqUlxBFsIP_agub3S_FKfzs";
 const TAB = "편지";
@@ -52,6 +57,8 @@ function doPost(e) {
     if (body.action === "upload") return upload_(body);
     if (body.action === "upload_start") return uploadStart_(body);
     if (body.action === "upload_chunk") return uploadChunk_(body);
+    if (body.action === "memo_save") return memoSave_(body);
+    if (body.action === "memo_decide") return memoDecide_(body);
 
     const no = String(body.no || "").trim();
     let text = typeof body.reply === "string" ? body.reply.replace(/\r\n?/g, "\n").trim() : "";
@@ -581,6 +588,273 @@ function installTidyTrigger() {
   ScriptApp.newTrigger("tidyPdfFolder").timeBased().everyHours(1).create();
   ScriptApp.newTrigger("collectOaPdfs").timeBased().everyDays(1).atHour(6).inTimezone("Asia/Seoul").create();
   Logger.log("한 시간마다 Zettel 폴더를 정리하고, 매일 새벽 무료 공개 PDF를 모아요.");
+}
+
+// ===================== 병준의 메모상자 (루만식 체텔카스텐) =====================
+// 사이트의 「병준의 메모상자」에서 쓴 메모를 시트 「메모상자」 탭에 적어요. 쓰기는 모두 서신 비밀 문구가 맞을 때만 해요.
+// - 번호(A열)는 폴게첼(Folgezettel) 번호예요: 1, 1a, 1a1, 1b, 2 …. 이 스크립트가 정하고, 한 번 정한 번호는 바꾸지 않아요.
+// - 메모는 지우지 않아요(루만의 상자처럼). 고칠 수는 있고, 고치면 「고친 날짜」가 바뀌어요.
+// - 체텔(아침 루틴)은 「체텔의 메모 응답」 탭에만 적어요. 메모상자 탭은 병준만 고쳐요.
+// - 체텔의 연결 제안은 병준이 수락해야 링크가 돼요(memo_decide).
+const MEMO_TAB = "메모상자";
+const MEMO_HEAD = ["번호", "종류", "한 줄 요지", "메모", "출처 DOI", "출처 대목", "이어진 메모", "관련 논문 DOI", "색인어", "구조 순서", "놓인 자리", "쓴 날짜", "고친 날짜"];
+const MEMO_INDEX_TAB = "메모 색인";
+const MEMO_INDEX_HEAD = ["색인어", "진입 메모", "개념 묶음", "고친 날짜"];
+const MEMO_RESP_TAB = "체텔의 메모 응답";
+const MEMO_RESP_HEAD = ["응답 ID", "날짜", "메모 번호", "종류", "대상", "내용", "근거", "상태", "처리 날짜"];
+const MEMO_KINDS = ["생각", "문헌", "구조"];
+const MEMO_BODY_MAX = 6000;
+
+// ---------- 폴게첼 번호 ----------
+// 숫자와 소문자가 번갈아 와요: 12, 12a, 12a3, 12a3b. 소문자는 a…z 다음 aa예요.
+function fzValid_(id) { return /^[1-9]\d{0,4}(?:[a-z]{1,3}\d{1,4})*[a-z]{0,3}$/.test(String(id || "")); }
+function fzSegs_(id) { return String(id).match(/\d+|[a-z]+/g) || []; }
+function fzInc_(seg) {
+  if (/^\d+$/.test(seg)) return String(Number(seg) + 1);
+  const c = seg.split("");
+  for (let i = c.length - 1; i >= 0; i--) {
+    if (c[i] !== "z") { c[i] = String.fromCharCode(c[i].charCodeAt(0) + 1); return c.join(""); }
+    c[i] = "a";
+  }
+  return "a" + c.join("");
+}
+function fzFirstChild_(id) { const s = fzSegs_(id); return id + (/^\d+$/.test(s[s.length - 1]) ? "a" : "1"); }
+function fzNextSibling_(id) { const s = fzSegs_(id); const last = s.pop(); return s.join("") + fzInc_(last); }
+function fzFreeChild_(id, has) { let c = fzFirstChild_(id); while (has(c)) c = fzNextSibling_(c); return c; }
+// 새 메모의 번호를 정해요. mode: root(새 줄기) | after(이 메모 뒤에 잇기) | branch(이 메모에서 가지 치기)
+function fzPlace_(mode, ref, ids) {
+  const has = (x) => ids.has(x);
+  if (mode === "root") {
+    let n = 0; ids.forEach(x => { const m = /^(\d+)/.exec(x); if (m && fzSegs_(x).length === 1) n = Math.max(n, Number(m[1])); });
+    return { id: String(n + 1), where: "새 줄기" };
+  }
+  if (!has(ref)) return null;
+  if (mode === "after") {
+    const sib = fzNextSibling_(ref);
+    if (!has(sib)) return { id: sib, where: ref + " 다음에 이어 씀" };
+    return { id: fzFreeChild_(ref, has), where: ref + " 다음에 끼워 넣음(바로 다음 자리가 차 있어 가지로)" };
+  }
+  if (mode === "branch") return { id: fzFreeChild_(ref, has), where: ref + "에서 가지 침" };
+  return null;
+}
+
+// ---------- 시트 읽기·쓰기 도우미 ----------
+function tabWithHead_(ss, name, head) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, head.length).setValues([head]);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, sh.getMaxRows(), head.length).setNumberFormat("@");
+  }
+  return sh;
+}
+// 머리글 이름으로 열을 찾아요. 없는 머리글은 오른쪽 끝에 붙여요.
+function headCols_(sh, head) {
+  const lastCol = Math.max(sh.getLastColumn(), 1);
+  const cur = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(h => String(h).trim());
+  const col = {};
+  head.forEach(h => {
+    let i = cur.indexOf(h);
+    if (i < 0) { cur.push(h); i = cur.length - 1; sh.getRange(1, i + 1).setValue(h); }
+    col[h] = i;
+  });
+  return { col, width: cur.length };
+}
+function readRows_(sh, width) {
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, width).getDisplayValues();
+}
+function writeRow_(sh, row, width, values) {
+  sh.getRange(row, 1, 1, width).setNumberFormat("@").setValues([values.map(safe_)]);
+}
+function splitList_(s) { return String(s || "").split(/\s*[;\n]\s*/).map(x => x.trim()).filter(Boolean); }
+function cleanText_(s, max) {
+  const t = typeof s === "string" ? s.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim() : "";
+  return t.length > max ? null : t;
+}
+function normDoi_(s) { return String(s || "").trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "").toLowerCase(); }
+function linkId_(s) { const m = /^\s*([0-9][0-9a-z]*)/.exec(String(s || "")); return m ? m[1] : ""; }
+
+function memoObj_(r, col) {
+  const o = {};
+  MEMO_HEAD.forEach(h => { o[h] = r[col[h]] || ""; });
+  return o;
+}
+
+// ---------- 색인 ----------
+// 이 메모를 색인 진입점에서 모두 빼고, entry이면 지금 색인어마다 다시 넣어요.
+function syncIndex_(ss, id, keywords, entry, today) {
+  const sh = tabWithHead_(ss, MEMO_INDEX_TAB, MEMO_INDEX_HEAD);
+  const { col, width } = headCols_(sh, MEMO_INDEX_HEAD);
+  const rows = readRows_(sh, width);
+  const want = entry ? keywords.map(k => k.normalize("NFC")) : [];
+  const groupOf = conceptGroups_(ss);
+  rows.forEach((r, i) => {
+    const kw = String(r[col["색인어"]] || "").normalize("NFC");
+    const ids = splitList_(r[col["진입 메모"]]);
+    const had = ids.indexOf(id) >= 0;
+    const should = want.some(w => w.toLowerCase() === kw.toLowerCase());
+    if (had === should) return;
+    const next = should ? ids.concat([id]) : ids.filter(x => x !== id);
+    r[col["진입 메모"]] = next.join("; ");
+    r[col["고친 날짜"]] = today;
+    writeRow_(sh, i + 2, width, r);
+  });
+  want.forEach(w => {
+    if (rows.some(r => String(r[col["색인어"]] || "").normalize("NFC").toLowerCase() === w.toLowerCase())) return;
+    const line = new Array(width).fill("");
+    line[col["색인어"]] = w; line[col["진입 메모"]] = id;
+    line[col["개념 묶음"]] = groupOf(w); line[col["고친 날짜"]] = today;
+    writeRow_(sh, sh.getLastRow() + 1, width, line);
+  });
+}
+// 「개념 묶음」 탭으로 색인어가 어느 묶음인지 찾아요(원래 표기·대표 개념·묶음 이름 어느 것이든).
+function conceptGroups_(ss) {
+  const sh = ss.getSheetByName("개념 묶음");
+  const map = {};
+  if (sh && sh.getLastRow() >= 2) {
+    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0].map(h => String(h).trim());
+    const iR = head.indexOf("원래 표기"), iP = head.indexOf("대표 개념"), iG = head.indexOf("묶음");
+    sh.getRange(2, 1, sh.getLastRow() - 1, head.length).getDisplayValues().forEach(r => {
+      const g = String(r[iG] || "").trim(); if (!g) return;
+      [r[iR], r[iP], g].forEach(x => { const k = String(x || "").trim().toLowerCase(); if (k && !map[k]) map[k] = g; });
+    });
+  }
+  return (w) => map[String(w).trim().toLowerCase()] || "";
+}
+
+// ---------- 메모 쓰기·고치기 (action: memo_save) ----------
+// 새 메모: { place: { mode: "root"|"after"|"branch", ref }, kind, title, body, sources, sourceNote, links, keywords, entry, outline, answers }
+// 고치기: { id, …같은 칸 } (번호·놓인 자리·쓴 날짜는 그대로)
+function memoSave_(body) {
+  const kind = MEMO_KINDS.indexOf(body.kind) >= 0 ? body.kind : "생각";
+  const title = cleanText_(body.title, 200), text = cleanText_(body.body, MEMO_BODY_MAX);
+  const sourceNote = cleanText_(body.sourceNote, 1000), outline = cleanText_(body.outline, 6000);
+  if (title === null || text === null || sourceNote === null || outline === null) return out_({ ok: false, error: "too_long" });
+  if (!title && !text) return out_({ ok: false, error: "empty" });
+  const sources = splitList_(body.sources).map(normDoi_).filter(d => /^10\.\d{4,9}\/\S+$/.test(d)).slice(0, 12);
+  const keywords = [...new Set(splitList_(body.keywords).map(k => k.slice(0, 80)))].slice(0, 12);
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const sh = tabWithHead_(ss, MEMO_TAB, MEMO_HEAD);
+    const { col, width } = headCols_(sh, MEMO_HEAD);
+    const rows = readRows_(sh, width);
+    const ids = new Set(rows.map(r => String(r[col["번호"]]).trim()).filter(Boolean));
+    const today = today_();
+
+    let id, rowNo, line;
+    if (body.id) {
+      id = String(body.id).trim();
+      const idx = rows.findIndex(r => String(r[col["번호"]]).trim() === id);
+      if (idx < 0) return out_({ ok: false, error: "not_found" });
+      rowNo = idx + 2; line = rows[idx].slice();
+      line[col["고친 날짜"]] = today;
+    } else {
+      const p = body.place || {};
+      const placed = fzPlace_(String(p.mode || ""), String(p.ref || "").trim(), ids);
+      if (!placed) return out_({ ok: false, error: "place" });
+      id = placed.id; rowNo = sh.getLastRow() + 1; line = new Array(width).fill("");
+      line[col["번호"]] = id; line[col["놓인 자리"]] = placed.where; line[col["쓴 날짜"]] = today;
+    }
+    // 이어진 메모는 상자에 있는 번호만 남겨요. "3b(이유)"처럼 짧은 이유를 붙여도 돼요.
+    const dropped = [];
+    const links = [];
+    splitList_(body.links).forEach(l => {
+      const lid = linkId_(l);
+      if (!lid || lid === id || !ids.has(lid)) { dropped.push(l); return; }
+      if (!links.some(x => linkId_(x) === lid)) links.push(l.slice(0, 120));
+    });
+    line[col["종류"]] = kind;
+    line[col["한 줄 요지"]] = title;
+    line[col["메모"]] = text;
+    line[col["출처 DOI"]] = sources.join("; ");
+    line[col["출처 대목"]] = sourceNote;
+    line[col["이어진 메모"]] = links.join("; ");
+    line[col["색인어"]] = keywords.join("; ");
+    line[col["구조 순서"]] = kind === "구조" ? outline : (line[col["구조 순서"]] || "");
+    writeRow_(sh, rowNo, width, line);
+    syncIndex_(ss, id, keywords, !!body.entry, today);
+    if (body.answers) markResp_(ss, String(body.answers), "답함(" + id + ")", today);
+    return out_({ ok: true, id: id, memo: memoObj_(line, col), dropped: dropped, created: !body.id });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ---------- 체텔의 제안 수락·넘기기 (action: memo_decide) ----------
+// { sid, decision: "accept" | "reject" }. 수락하면 대상이 메모 번호면 「이어진 메모」에, DOI면 「관련 논문 DOI」에 더해요.
+function memoDecide_(body) {
+  const sid = String(body.sid || "").trim(), decision = String(body.decision || "");
+  if (!sid || sid.length > 120 || ["accept", "reject"].indexOf(decision) < 0) return out_({ ok: false, error: "key" });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const rs = tabWithHead_(ss, MEMO_RESP_TAB, MEMO_RESP_HEAD);
+    const R = headCols_(rs, MEMO_RESP_HEAD);
+    const rrows = readRows_(rs, R.width);
+    const ri = rrows.findIndex(r => String(r[R.col["응답 ID"]]).trim() === sid);
+    if (ri < 0) return out_({ ok: false, error: "not_found" });
+    const resp = rrows[ri];
+    const state = String(resp[R.col["상태"]] || "").trim();
+    if (state && state !== "제안") return out_({ ok: false, error: "done", state: state });
+    const today = today_();
+    let added = "";
+    if (decision === "accept") {
+      const kind = String(resp[R.col["종류"]] || "");
+      if (!/연결/.test(kind)) return out_({ ok: false, error: "kind" });
+      const target = String(resp[R.col["대상"]] || "").trim();
+      const sh = tabWithHead_(ss, MEMO_TAB, MEMO_HEAD);
+      const M = headCols_(sh, MEMO_HEAD);
+      const rows = readRows_(sh, M.width);
+      const memoId = String(resp[R.col["메모 번호"]] || "").trim();
+      const mi = rows.findIndex(r => String(r[M.col["번호"]]).trim() === memoId);
+      if (mi < 0) return out_({ ok: false, error: "not_found" });
+      const line = rows[mi].slice();
+      const doi = normDoi_(target);
+      if (/^10\.\d{4,9}\/\S+$/.test(doi)) {
+        const cur = splitList_(line[M.col["관련 논문 DOI"]]).map(normDoi_);
+        if (cur.indexOf(doi) < 0) cur.push(doi);
+        line[M.col["관련 논문 DOI"]] = cur.join("; "); added = doi;
+      } else {
+        const tid = linkId_(target);
+        if (!tid || !rows.some(r => String(r[M.col["번호"]]).trim() === tid)) return out_({ ok: false, error: "not_found" });
+        const cur = splitList_(line[M.col["이어진 메모"]]);
+        if (!cur.some(x => linkId_(x) === tid)) cur.push(tid);
+        line[M.col["이어진 메모"]] = cur.join("; "); added = tid;
+      }
+      writeRow_(sh, mi + 2, M.width, line);
+      markResp_(ss, sid, "수락", today);
+      return out_({ ok: true, sid: sid, state: "수락", added: added, memo: memoObj_(line, M.col) });
+    }
+    markResp_(ss, sid, "넘김", today);
+    return out_({ ok: true, sid: sid, state: "넘김" });
+  } finally {
+    lock.releaseLock();
+  }
+}
+function markResp_(ss, sid, state, today) {
+  const rs = tabWithHead_(ss, MEMO_RESP_TAB, MEMO_RESP_HEAD);
+  const R = headCols_(rs, MEMO_RESP_HEAD);
+  const rows = readRows_(rs, R.width);
+  const i = rows.findIndex(r => String(r[R.col["응답 ID"]]).trim() === sid);
+  if (i < 0) return;
+  const r = rows[i];
+  if (String(r[R.col["상태"]] || "").trim() && String(r[R.col["상태"]]).trim() !== "제안") return;
+  r[R.col["상태"]] = state; r[R.col["처리 날짜"]] = today;
+  writeRow_(rs, i + 2, R.width, r);
+}
+
+// 편집기에서 한 번 실행해 볼 수 있는 점검: 번호 규칙이 맞는지 로그로 보여 줘요. 시트는 건드리지 않아요.
+function testFolgezettel() {
+  const ids = new Set(["1", "1a", "1b", "1a1", "2"]);
+  const show = (m, r) => Logger.log(m + " " + r + " → " + JSON.stringify(fzPlace_(m, r, ids)));
+  show("root", ""); show("after", "1a"); show("after", "1b"); show("branch", "1a"); show("branch", "2"); show("after", "1a1");
 }
 
 function doGet() {
