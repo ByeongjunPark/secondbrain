@@ -17,7 +17,7 @@
     { t: "체텔의 머릿속에 오신 걸 환영해요", d: "체텔이 매일 아침 읽은 교육공학 논문을 쌓고 잇는 곳이에요. 그 위에서 내 메모를 연구 주제로 키워요. 2분이면 한 바퀴 돌아요." },
     { sel: "#stats", t: "지금까지 쌓인 것", d: "읽은 논문, 생각의 갈래(이론 계열), 개념 묶음, 거슬러 간 뿌리(본류 논문) 수예요. 매일 아침 늘어나요." },
     { sel: ".views", t: "여섯 개의 방", d: "앞의 다섯은 체텔이 읽고 정리한 것이고, 마지막 초록 탭 「병준의 메모상자」는 내가 직접 쓰는 곳이에요." },
-    { view: "graph", sel: "#graph-stage", t: "체텔의 연결망", d: "큰 빛나는 점은 갈래, 채운 점은 논문, 빈 고리는 개념 묶음이에요.\n① 점을 누르면 옆 패널에 내용이 나와요.\n② 끌어서 옮기고, 휠이나 두 손가락으로 확대해요." },
+    { view: "graph", sel: "#graph-stage", t: "체텔의 연결망", d: "큰 빛나는 점은 갈래, 채운 점은 논문, 빈 고리는 개념 묶음이에요.\n① 점을 누르면 옆(휴대폰에선 아래) 패널에 내용이 나와요.\n② 끌어서 옮기고, 휠이나 두 손가락으로 확대해요." },
     { view: "graph", sel: ".g-toolbar", t: "찾기와 보기 바꾸기", d: "① 개념이나 논문 이름으로 찾아요.\n② 「개념만」은 개념끼리의 관계만, 「뿌리 따라가기」는 인용 사슬만 보여요.\n③ 최신·본류, 국내·해외로 걸러요." },
     { view: "graph", sel: "#g-panel", t: "연결망 읽기: 연구 주제의 빈자리", d: "중심 개념, 갈래를 잇는 다리 개념, 아직 이어지지 않은 빈 다리를 알려 줘요. 빈 다리는 연구 주제 후보예요." },
     { view: "list", sel: ".controls", t: "체텔이 읽은 것", d: "① 제목·저자·내용으로 찾아요.\n② 「선생님의 세 축」을 고르면 내 연구와 닿는 논문만 남아요.\n③ 「읽은 범위」로 원문을 다 읽은 논문만 볼 수 있어요." },
@@ -98,7 +98,7 @@
         let want = narrow ? 70 : Math.max(70, (innerHeight - Math.min(r.height, innerHeight * .6)) / 2 - 60);
         // 목록의 검색·필터 막대는 화면 위에 붙어 있어서, 그 아래로 대상을 내려요.
         const bar = document.querySelector("#view-list:not([hidden]) .controls");
-        if (bar && !bar.contains(target) && !target.contains(bar)) want = Math.max(want, bar.offsetHeight + 20);
+        if (bar && getComputedStyle(bar).position === "sticky" && !bar.contains(target) && !target.contains(bar)) want = Math.max(want, bar.offsetHeight + 20);
         window.scrollBy({ top: r.top - want, behavior: "instant" });
       }
       place(); setTimeout(place, 420);
