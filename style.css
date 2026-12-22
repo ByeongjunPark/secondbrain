@@ -933,3 +933,42 @@ a.term:hover, a.term:focus-visible { color: var(--classic); text-decoration-styl
 }
 .views { flex-wrap: wrap; }
 @media (max-width: 600px) { .views button { flex: 1 1 30%; padding: 8px 10px; font-size: 13.5px; } }
+.mz-flow { list-style: none; counter-reset: f; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 18px 0 4px; padding: 0; }
+.mz-flow li { counter-increment: f; position: relative; padding: 12px 12px 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.mz-flow li::before { content: counter(f); font-family: var(--mono); font-size: 11px; color: var(--mine); display: block; margin-bottom: 4px; }
+.mz-flow b { display: block; font-size: 14px; }
+.mz-flow span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.55; margin-top: 3px; }
+@media (max-width: 720px) { .mz-flow { grid-template-columns: 1fr 1fr; } }
+.mz-first .btn.primary { background: var(--mine); border-color: var(--mine); color: var(--bg); font-weight: 600; }
+.mz-addsrc { display: inline-block; margin-top: 10px; color: var(--mine); }
+.mz-addsrc[hidden] { display: none; }
+.mz-more { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 10px; }
+.mz-more summary { cursor: pointer; font-size: 13.5px; color: var(--muted); }
+.mz-more summary small { color: var(--faint); margin-left: 6px; }
+.mz-more[open] summary { margin-bottom: 4px; }
+.mz-more .seg { margin-top: 6px; flex-wrap: wrap; }
+.mz-more .seg button:disabled { opacity: .45; cursor: not-allowed; }
+.mz-place select, .mz-f select { display: block; width: 100%; max-width: 100%; margin-top: 5px; padding: 9px 10px; font-size: 14.5px; }
+.mz-unlock .lt-secret { flex: 1 1 200px; }
+
+/* ---------- 사용법 알아보기 (안내 투어) ---------- */
+.tour-btn { margin-top: 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--mine); background: var(--mine-bg); border: 1px solid color-mix(in srgb, var(--mine) 55%, transparent); border-radius: 999px; padding: 6px 14px; }
+.tour-btn:hover { background: color-mix(in srgb, var(--mine) 22%, transparent); }
+.tour[hidden] { display: none; }
+.tour-catch { position: fixed; inset: 0; z-index: 9000; }
+.tour.tour-center .tour-catch { background: rgba(4, 6, 10, .66); }
+.tour-spot { position: fixed; z-index: 9001; border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 2px var(--mine), 0 0 0 9999px rgba(4, 6, 10, .66); transition: left .25s, top .25s, width .25s, height .25s; }
+.tour-pop { position: fixed; z-index: 9002; width: min(380px, calc(100vw - 24px)); padding: 16px 18px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--mine) 55%, var(--border-2)); box-shadow: 0 18px 50px -12px rgba(0,0,0,.8); }
+.tour-n { margin: 0; font-family: var(--mono); font-size: 11.5px; color: var(--mine); }
+.tour-t { margin: 4px 0 6px; font-size: 16.5px; line-height: 1.4; }
+.tour-d { margin: 0; font-size: 14px; line-height: 1.7; color: var(--text); }
+.tour-act { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
+.tour-act span { display: flex; gap: 6px; }
+.tour-act .btn { font-size: 13px; padding: 6px 12px; }
+.tour-act .btn.primary { background: var(--mine); border-color: var(--mine); color: var(--bg); font-weight: 600; }
+.tour-act .btn:disabled { opacity: .4; cursor: default; }
+.tour-skip { font: inherit; font-size: 12.5px; color: var(--faint); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
+.tour-offer { position: fixed; z-index: 8000; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100vw - 20px); padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--mine) 55%, var(--border-2)); box-shadow: 0 14px 40px -10px rgba(0,0,0,.8); font-size: 14px; }
+.tour-offer .btn { font-size: 13px; padding: 6px 12px; }
+.tour-offer .btn.primary { background: var(--mine); border-color: var(--mine); color: var(--bg); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }

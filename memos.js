@@ -140,8 +140,6 @@
     const waiting = st.resp.filter(pending).length;
     $("#mz-inbox-n").textContent = waiting ? String(waiting) : "";
     $("#mz-tree").innerHTML = shown.length ? `<ol>${shown.map(m => `<li style="--d:${Math.min(depth(m.id), 6)}"><a href="#m-${encodeURIComponent(m.id)}" data-memo="${esc(m.id)}" class="${m.kind === "구조" ? "hub" : ""}"${st.sel === m.id && st.mode === "memo" ? ' aria-current="true"' : ""}><span class="mz-no">${esc(m.id)}</span><span class="mz-t">${esc(memoLabel(m) || "(빈 허브)")}</span>${pendingFor(m.id).length ? '<i class="mz-dot" title="체텔의 응답이 와 있어요"></i>' : ""}</a></li>`).join("")}</ol>` : `<p class="muted mz-none">${q ? "찾는 메모가 없어요." : ""}</p>`;
-    $("#mz-new").hidden = !on();
-    $("#mz-lockhint").hidden = on();
   }
 
   // ---------- 처음 화면 ----------
@@ -150,32 +148,38 @@
     const real = st.memos.filter(m => m.kind !== "구조" && m.body);
     const hubs = st.memos.filter(m => m.kind === "구조");
     const recent = [...real].sort((a, b) => String(b.edited || b.date).localeCompare(String(a.edited || a.date))).slice(0, 5);
+    const flow = `<ol class="mz-flow" aria-label="메모에서 연구 주제로">
+        <li><b>쓰기</b><span>논문이나 수업에서 걸린 생각 하나를 내 말로</span></li>
+        <li><b>이어 쓰기</b><span>메모에서 가지를 쳐 생각을 밀고 나가고, 부딪히는 메모와 잇기</span></li>
+        <li><b>체텔이 흔들기</b><span>다음 날 아침 먼 연결, 긴장, 되묻는 질문</span></li>
+        <li><b>허브에 모으기</b><span>허브의 연구 질문 아래로 개요를 펼쳐 글 뼈대로</span></li>
+      </ol>`;
     $("#mz-main").innerHTML = `
       ${real.length ? "" : `<div class="mz-first">
-        <h3 class="serif">첫 메모를 기다리는 상자예요</h3>
-        <p>체텔이 읽은 논문 하나를 골라, 요약 말고 <b>그 생각이 내 생각과 어디서 부딪히는지</b>를 내 말로 한 장에 써요. 쓴 메모는 허브(1~5) 가운데 하나에서 가지를 쳐 꽂아요. 다음 날 아침 체텔이 이어질 메모와 논문, 긴장, 질문 하나를 옆에 달아 둬요.</p>
-        <p class="muted">${on() ? "왼쪽 「새 메모 쓰기」나 논문 상세의 「이 논문으로 문헌 메모 쓰기」로 시작해요." : "쓰려면 화면 맨 아래 「관리 잠금 풀기」에 서신 비밀 문구를 넣어 주세요."}</p>
+        <h3 class="serif">메모에서 연구 주제로</h3>
+        <p>체텔이 읽은 논문이나 오늘 수업에서 걸린 생각 하나를, 요약 말고 <b>내 생각과 어디서 부딪히는지</b> 내 말로 한 장에 써요. 허브(1~5) 아래로 가지를 치며 쌓이면 연구 질문이 모양을 갖춰요.</p>
+        <p><button type="button" class="btn primary" id="mz-first-write">첫 메모 쓰기</button></p>
       </div>`}
-      <h3 class="mz-h">연구 허브</h3>
-      <p class="muted mz-lead">허브는 글의 뼈대가 될 구조 메모예요. 허브 아래로 가지 친 메모가 쌓이면 「개요 펼치기」로 이론적 배경이나 논문 초고의 순서를 잡을 수 있어요.</p>
+      ${flow}
+      <h3 class="mz-h">연구 허브 <small>연구 질문 하나에 허브 하나</small></h3>
       <div class="mz-hubs">${hubs.map(h => {
         const n = st.memos.filter(m => isDesc(m.id, h.id)).length;
         return `<div class="mz-hub"><a href="#m-${encodeURIComponent(h.id)}" data-memo="${esc(h.id)}"><span class="mz-no">${esc(h.id)}</span><b>${esc(h.title || "(이름 없는 허브)")}</b></a>
-          <p>${h.body ? esc(h.body.slice(0, 120)) + (h.body.length > 120 ? "…" : "") : '<span class="muted">아직 질문이 비어 있어요.</span>'}</p>
-          <p class="mz-meta">가지 ${n}장 · <a href="#mo-${encodeURIComponent(h.id)}" data-outline="${esc(h.id)}">개요 펼치기</a></p></div>`;
+          <p>${h.body ? esc(h.body.slice(0, 120)) + (h.body.length > 120 ? "…" : "") : '<span class="muted">연구 질문이 아직 비어 있어요.</span>'}</p>
+          <p class="mz-meta">가지 ${n}장 · <a href="#mo-${encodeURIComponent(h.id)}" data-outline="${esc(h.id)}">개요 펼치기</a>${on() ? ` · <a href="#mn" data-compose="branch" data-ref="${esc(h.id)}">여기에 쓰기</a>` : ""}</p></div>`;
       }).join("") || '<p class="muted">허브가 없어요.</p>'}</div>
-      ${recent.length ? `<h3 class="mz-h">최근에 쓴 메모</h3><div class="mz-reflist">${recent.map(m => memoLink(m.id, m.edited || m.date)).join("")}</div>` : ""}
-      <h3 class="mz-h">루만의 방식으로 쓰기</h3>
-      <ol class="mz-how">
-        <li><b>한 장에 생각 하나.</b> 요약이 아니라 내 말로, 내 생각과 부딪히는 곳을 써요.</li>
-        <li><b>꽂을 자리를 고르기.</b> 어느 메모를 이어 받는지 정하는 것이 생각의 절반이에요. 번호(1a1…)는 그 자리에서 저절로 정해지고 바뀌지 않아요.</li>
-        <li><b>잇기.</b> 다른 메모는 본문에 →3b 처럼 적거나 「이어진 메모」에 넣어요. 멀리 떨어진 줄기와 이어질수록 나중에 놀랄 일이 생겨요.</li>
-        <li><b>색인은 입구만.</b> 색인어 하나에 진입 메모 두세 장이면 충분해요. 나머지는 링크를 따라가요.</li>
-        <li><b>체텔은 연결만.</b> 체텔은 메모를 고쳐 쓰지 않아요. 제안을 수락해야 링크가 돼요.</li>
-      </ol>`;
+      ${recent.length ? `<h3 class="mz-h">최근에 쓴 메모</h3><div class="mz-reflist">${recent.map(m => memoLink(m.id, m.edited || m.date)).join("")}</div>` : ""}`;
     setHash("#memos");
     renderSide();
   }
+  // 이 메모가 속한 허브(가장 가까운 위쪽 구조 메모)
+  function hubOf(m) {
+    if (m.kind === "구조") return null;
+    let p = parentOf(m.id);
+    while (p) { const x = st.byId.get(p); if (x && x.kind === "구조") return x; p = parentOf(p); }
+    return null;
+  }
+  const inOutline = (h, id) => String(h.outline || "").split(/\n/).some(l => linkId(l.trim().toLowerCase()) === id);
   function isDesc(id, anc) { return id !== anc && id.startsWith(anc) && segs(id).slice(0, segs(anc).length).join("") === anc && segs(id).length > segs(anc).length; }
 
   // ---------- 메모 한 장 ----------
@@ -216,9 +220,9 @@
         </section>
         <div class="mz-actions">
           ${m.kind === "구조" ? `<button type="button" class="btn primary" data-outline="${esc(m.id)}">개요 펼치기</button>` : ""}
-          ${on() ? `<button type="button" class="btn" data-compose="after" data-ref="${esc(m.id)}">이 뒤에 이어 쓰기</button>
-          <button type="button" class="btn" data-compose="branch" data-ref="${esc(m.id)}">여기서 가지 치기</button>
-          <button type="button" class="btn" data-edit="${esc(m.id)}">${hubEmpty ? "허브 질문 쓰기" : "고치기"}</button>` : ""}
+          ${on() ? `<button type="button" class="btn${m.kind === "구조" ? "" : " primary"}" data-compose="branch" data-ref="${esc(m.id)}">이 생각에 이어 쓰기</button>
+          ${hubOf(m) && !inOutline(hubOf(m), m.id) ? `<button type="button" class="btn" data-add-outline="${esc(m.id)}" data-hub="${esc(hubOf(m).id)}" data-back="memo">허브 ${esc(hubOf(m).id)} 개요에 넣기</button>` : ""}
+          <button type="button" class="btn" data-edit="${esc(m.id)}">${hubEmpty ? "연구 질문 쓰기" : "고치기"}</button>` : ""}
           <button type="button" class="btn" data-copy-memo="${esc(m.id)}">링크 복사</button>
         </div>
       </article>
@@ -255,87 +259,115 @@
   }
 
   // ---------- 쓰기·고치기 ----------
+  // 처음 보이는 칸은 셋뿐이에요: 어디에 이어 쓸지, 한 줄 요지, 메모. 나머지(출처, 링크, 색인, 종류, 놓는 방식)는 접어 둬요.
+  function openUnlock() {
+    st.mode = "unlock";
+    $("#mz-main").innerHTML = `
+      <form class="mz-form mz-unlock" id="mz-unlock" novalidate>
+        <h3 class="mz-h">메모를 쓰려면 잠금을 풀어 주세요</h3>
+        <p class="muted">읽기는 누구나 할 수 있고, 쓰기는 서신 비밀 문구를 아는 분만 해요. 이 기기에서 한 번 풀면 다음부터는 묻지 않아요.</p>
+        <div class="lt-form-act" style="margin:12px 0 0">
+          <input type="password" class="lt-secret" id="mz-secret" placeholder="서신 비밀 문구" autocomplete="current-password" aria-label="서신 비밀 문구">
+          <button type="submit" class="btn primary">풀고 쓰기</button>
+        </div>
+        <p class="lt-form-msg" id="mz-umsg" role="status"></p>
+      </form>`;
+    renderSide();
+    $("#mz-secret").focus();
+  }
   function openCompose(d) {
-    if (!on()) { st.flash = ""; renderHome(); return; }
+    if (!on()) { openUnlock(); return; }
     st.mode = "compose";
     const edit = d.id ? st.byId.get(d.id) : null;
     const m = edit || {};
-    const kind = d.kind || m.kind || (d.sources ? "문헌" : "생각");
-    st.draft = { id: edit ? edit.id : "", mode: d.mode || "branch", ref: d.ref || (st.memos[0] && st.memos[0].id) || "", answers: d.answers || "" };
+    st.draft = { id: edit ? edit.id : "", mode: d.mode === "after" ? "after" : "branch", ref: d.ref || "", answers: d.answers || "", kind: d.kind || m.kind || "", kindTouched: !!edit || !!d.kind };
     const ans = d.answers ? st.resp.find(r => r.sid === d.answers) : null;
     const isEntry = edit ? (st.entryOf.get(edit.id) || []).length > 0 : false;
-    const opts = st.memos.map(x => `<option value="${esc(x.id)}"${x.id === st.draft.ref ? " selected" : ""}>${esc(x.id)} · ${esc(memoLabel(x) || "(빈 허브)")}</option>`).join("");
+    const hubs = st.memos.filter(x => x.kind === "구조"), rest = st.memos.filter(x => x.kind !== "구조");
+    const opt = (x) => `<option value="${esc(x.id)}"${x.id === st.draft.ref ? " selected" : ""}>${esc(x.id)} · ${esc(memoLabel(x) || "(빈 허브)")}</option>`;
     const kwOpts = [...new Set([...(SB.keywords ? [...SB.keywords.values()].filter(e => e.kind === "개념").map(e => e.label) : []), ...st.index.map(x => x.kw), ...st.memos.flatMap(x => x.kwList)])].sort((a, b) => a.localeCompare(b));
     const paperOpts = (SB.state.papers || []).filter(p => p.doi).map(p => `<option value="${esc(p.doi)}">${esc(shortCite(p))} ${esc(p.title.slice(0, 80))}</option>`).join("");
+    const srcVal = (m.sourceList || []).join("; ") || d.sources || "";
+    const moreOpen = edit && (m.links || m.keywords || m.kind === "구조");
     $("#mz-main").innerHTML = `
       <form class="mz-form" id="mz-form" novalidate>
         <h3 class="mz-h">${edit ? `${esc(edit.id)}번 메모 고치기` : "새 메모"}</h3>
         ${ans ? `<p class="mz-banner">체텔의 ${esc(/질문/.test(ans.kind) ? "질문" : "짚은 점")}에 메모로 답해요: “${esc(ans.text)}”</p>` : ""}
-        ${edit ? `<p class="muted">번호 ${esc(edit.id)}는 바뀌지 않아요. ${esc(edit.where || "")}</p>` : `
-        <fieldset class="mz-place"><legend>어디에 꽂을까요?</legend>
-          <div class="seg" role="group" aria-label="놓을 자리">
-            <button type="button" data-pmode="branch" aria-pressed="${st.draft.mode === "branch"}">이 메모에서 가지 치기</button>
-            <button type="button" data-pmode="after" aria-pressed="${st.draft.mode === "after"}">이 메모 뒤에 잇기</button>
-            <button type="button" data-pmode="root" aria-pressed="${st.draft.mode === "root"}">새 줄기 시작</button>
-          </div>
-          <select id="mz-ref" aria-label="이어 받을 메모"${st.draft.mode === "root" ? " disabled" : ""}>${opts}</select>
-          <p class="mz-preview" id="mz-preview" aria-live="polite"></p>
-        </fieldset>`}
-        <fieldset class="mz-kinds"><legend>종류</legend>
-          ${["생각", "문헌", "구조"].map(k => `<label><input type="radio" name="mz-kind" value="${k}"${k === kind ? " checked" : ""}> ${KIND_LABEL[k]}</label>`).join("")}
-        </fieldset>
-        <label class="mz-f">한 줄 요지 <small>내 말로, 주장 하나</small><input id="mz-title" maxlength="200" value="${esc(m.title || "")}" placeholder="예: 페이딩은 일정이 아니라 학생이 거둔 자리를 채우는 일이다"></label>
-        <div class="mz-guide" id="mz-guide"></div>
-        <label class="mz-f">메모<textarea id="mz-body" rows="9" maxlength="6000" placeholder="요약 말고, 이 생각이 지금 내 생각과 어디서 부딪히는지 내 말로 적어요. 한 장에 생각 하나. 다른 메모는 →3b 처럼 적으면 이어져요.">${esc(m.body || "")}</textarea></label>
+        ${edit ? `<p class="muted">번호 ${esc(edit.id)}는 바뀌지 않아요.</p>` : `
+        <label class="mz-f">어디에 이어 쓸까요? <small>허브나 메모를 고르면 그 아래로 가지를 쳐요</small>
+          <select id="mz-ref">
+            <option value=""${st.draft.ref ? "" : " selected"}>새 줄기로 시작 (어디에도 잇지 않음)</option>
+            ${hubs.length ? `<optgroup label="연구 허브">${hubs.map(opt).join("")}</optgroup>` : ""}
+            ${rest.length ? `<optgroup label="내 메모">${rest.map(opt).join("")}</optgroup>` : ""}
+          </select></label>
+        <p class="mz-preview" id="mz-preview" aria-live="polite"></p>`}
+        <label class="mz-f">한 줄 요지<input id="mz-title" maxlength="200" value="${esc(m.title || "")}" placeholder="내 말로, 주장 하나"></label>
+        <label class="mz-f">메모 <small id="mz-guide"></small><textarea id="mz-body" rows="8" maxlength="6000" placeholder="요약 말고, 이 생각이 지금 내 생각과 어디서 부딪히는지 내 말로 적어요.">${esc(m.body || "")}</textarea></label>
         <p class="mz-hint" id="mz-len"></p>
-        <div class="mz-lit" id="mz-lit">
-          <label class="mz-f">출처 논문 DOI <small>체텔이 읽은 논문이면 목록에서 고를 수 있어요. 여러 편은 ; 로</small><input id="mz-sources" list="mz-papers-dl" value="${esc((m.sourceList || []).join("; ") || d.sources || "")}" placeholder="10.xxxx/…"></label>
+        <label class="mz-f">함께 떠오르는 메모 <small>부딪히거나 이어지는 메모 번호를 ; 로. 본문에 →3b 라고 써도 돼요</small><input id="mz-links" list="mz-ids-dl" value="${esc(m.links || "")}" placeholder="예: 2a; 3b(반대 사례)"></label>
+        <datalist id="mz-ids-dl">${st.memos.map(x => `<option value="${esc(x.id)}">${esc(memoLabel(x))}</option>`).join("")}</datalist>
+        <button type="button" class="linkish mz-addsrc" id="mz-addsrc"${srcVal ? " hidden" : ""}>+ 출처 논문 붙이기</button>
+        <div class="mz-lit" id="mz-lit"${srcVal ? "" : " hidden"}>
+          <label class="mz-f">출처 논문 <small>논문 제목이나 DOI를 치면 목록에서 고를 수 있어요</small><input id="mz-sources" list="mz-papers-dl" value="${esc(srcVal)}" placeholder="10.xxxx/…"></label>
           <datalist id="mz-papers-dl">${paperOpts}</datalist>
           <div class="mz-papers" id="mz-src-show"></div>
-          <label class="mz-f">출처 대목 <small>쪽수나 짧은 인용, 원문 그대로 옮긴 곳은 따옴표로</small><input id="mz-srcnote" maxlength="1000" value="${esc(m.sourceNote || "")}"></label>
+          <label class="mz-f">출처 대목 <small>쪽수나 짧은 인용</small><input id="mz-srcnote" maxlength="1000" value="${esc(m.sourceNote || "")}"></label>
         </div>
-        <label class="mz-f">이어진 메모 <small>번호를 ; 로. 짧은 이유는 괄호에: 3b(반대 사례)</small><input id="mz-links" list="mz-ids-dl" value="${esc(m.links || "")}"></label>
-        <datalist id="mz-ids-dl">${st.memos.map(x => `<option value="${esc(x.id)}">${esc(memoLabel(x))}</option>`).join("")}</datalist>
-        <label class="mz-f">색인어 <small>개념 묶음의 이름을 쓰면 연결망과 이어져요. ; 로</small><input id="mz-kws" list="mz-kw-dl" value="${esc(m.keywords || "")}"></label>
-        <datalist id="mz-kw-dl">${kwOpts.map(k => `<option value="${esc(k)}">`).join("")}</datalist>
-        <label class="mz-check"><input type="checkbox" id="mz-entry"${isEntry ? " checked" : ""}> 이 메모를 이 색인어들의 입구로 두기 <small>색인어 하나에 입구는 두세 장이면 충분해요</small></label>
-        <label class="mz-f mz-outline" id="mz-outline-wrap">구조 순서 <small>한 줄에 메모 번호 하나. # 으로 시작하면 절 제목. 비워 두면 가지 순서대로 펼쳐요</small><textarea id="mz-outline" rows="7" placeholder="# 1. 문제 제기&#10;1a&#10;1a1&#10;# 2. 이론적 배경&#10;2b">${esc(m.outline || "")}</textarea></label>
+        <details class="mz-more"${moreOpen ? " open" : ""}>
+          <summary>놓는 방식 · 색인 · 종류 <small>안 써도 돼요</small></summary>
+          ${edit ? "" : `<div class="mz-f">놓는 방식
+            <div class="seg" role="group" aria-label="놓는 방식">
+              <button type="button" data-pmode="branch" aria-pressed="true">이 메모에서 가지 치기</button>
+              <button type="button" data-pmode="after" aria-pressed="false">바로 뒤에 나란히 잇기</button>
+            </div></div>`}
+          <label class="mz-f">색인어 <small>개념 이름을 쓰면 연결망과 이어져요. ; 로</small><input id="mz-kws" list="mz-kw-dl" value="${esc(m.keywords || "")}"></label>
+          <datalist id="mz-kw-dl">${kwOpts.map(k => `<option value="${esc(k)}">`).join("")}</datalist>
+          <label class="mz-check"><input type="checkbox" id="mz-entry"${isEntry ? " checked" : ""}> 이 색인어로 들어올 때 먼저 읽을 메모(입구)로 두기</label>
+          <fieldset class="mz-kinds"><legend>종류</legend>
+            ${["생각", "문헌", "구조"].map(k => `<label><input type="radio" name="mz-kind" value="${k}"> ${KIND_LABEL[k]}</label>`).join("")}
+          </fieldset>
+          <label class="mz-f mz-outline" id="mz-outline-wrap">구조 순서 <small>한 줄에 메모 번호 하나, # 으로 시작하면 절 제목</small><textarea id="mz-outline" rows="6" placeholder="# 1. 문제 제기&#10;1a&#10;1a1&#10;# 2. 이론적 배경&#10;2b">${esc(m.outline || "")}</textarea></label>
+        </details>
         <div class="lt-form-row"><div class="lt-form-act">
           <button type="button" class="btn" data-cancel>그만 쓰기</button>
           <button type="submit" class="btn primary">${edit ? "고친 내용 저장" : "상자에 꽂기"}</button></div></div>
         <p class="lt-form-msg" id="mz-msg" role="status"></p>
       </form>`;
     refreshForm();
-    setHash(edit ? "#m-" + encodeURIComponent(edit.id) : "#memos");
+    setHash(edit ? "#m-" + encodeURIComponent(edit.id) : "#mn");
     renderSide();
     view.scrollIntoView({ block: "start" });
-    $("#mz-title").focus();
+    $(edit ? "#mz-body" : "#mz-title").focus();
   }
   const GUIDES = {
-    "생각": "무엇과 부딪히나요? 그래서 내 연구(어느 축)에 무엇이 달라지나요? 어떤 메모를 이어 받나요?",
-    "문헌": "저자가 한 말은 출처 대목에, 메모에는 그 말이 내 생각과 어디서 맞고 어디서 어긋나는지 내 말로 적어요.",
-    "구조": "허브는 글의 뼈대예요. 이 허브가 답하려는 질문을 메모에 적고, 구조 순서에 메모 번호를 글의 차례대로 놓아요."
+    "생각": "한 장에 생각 하나",
+    "문헌": "저자의 말은 출처 대목에, 여기엔 내 생각과 맞고 어긋나는 곳을",
+    "구조": "이 허브가 답하려는 질문을 한 문장으로"
   };
+  function currentKind() {
+    if (st.draft.kindTouched) return st.draft.kind || "생각";
+    return list(($("#mz-sources") || {}).value).length ? "문헌" : "생각";
+  }
   function refreshForm() {
     const f = $("#mz-form"); if (!f) return;
-    const kind = (f.querySelector('input[name="mz-kind"]:checked') || {}).value || "생각";
+    const kind = currentKind();
+    f.querySelectorAll('input[name="mz-kind"]').forEach(r => { r.checked = r.value === kind; });
     $("#mz-guide").textContent = GUIDES[kind];
-    $("#mz-lit").hidden = kind !== "문헌" && !$("#mz-sources").value.trim();
     $("#mz-outline-wrap").hidden = kind !== "구조";
     const pv = $("#mz-preview");
     if (pv) {
-      const sel = $("#mz-ref"); if (sel) sel.disabled = st.draft.mode === "root";
-      f.querySelectorAll("[data-pmode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pmode === st.draft.mode));
-      const p = place(st.draft.mode, sel ? sel.value : "");
-      pv.innerHTML = p ? `이 메모는 <b class="mz-no">${esc(p.id)}</b>번이 돼요 · ${esc(p.where)}` : "이어 받을 메모를 골라 주세요.";
+      const ref = ($("#mz-ref") || {}).value || "";
+      f.querySelectorAll("[data-pmode]").forEach(b => { b.setAttribute("aria-pressed", b.dataset.pmode === st.draft.mode); b.disabled = !ref; });
+      const p = ref ? place(st.draft.mode, ref) : place("root", "");
+      pv.innerHTML = p ? `이 메모는 <b class="mz-no">${esc(p.id)}</b>번이 돼요 · ${esc(p.where)}` : "";
     }
     const len = $("#mz-body").value.length;
-    $("#mz-len").textContent = len > 1500 ? `${len}자예요. 생각이 둘 이상이면 나눠서 두 장으로 쓰는 게 루만식이에요.` : "";
+    $("#mz-len").textContent = len > 1500 ? `${len}자예요. 생각이 둘 이상이면 두 장으로 나눠 쓰는 게 루만식이에요.` : "";
     $("#mz-src-show").innerHTML = list($("#mz-sources").value).map(normDoi).filter(d => /^10\./.test(d)).map(paperChip).join("");
   }
   async function submitForm() {
     const f = $("#mz-form"), msg = $("#mz-msg"), btn = f.querySelector('button[type="submit"]');
-    const kind = (f.querySelector('input[name="mz-kind"]:checked') || {}).value || "생각";
+    const kind = currentKind();
     const title = $("#mz-title").value.trim(), body = $("#mz-body").value.trim();
     if (!title && !body) { msg.className = "lt-form-msg err"; msg.textContent = "한 줄 요지나 메모를 적어 주세요."; return; }
     // 본문의 →3b 표기도 이어진 메모 칸에 더해 둬요.
@@ -348,14 +380,14 @@
       outline: kind === "구조" ? $("#mz-outline").value : ""
     };
     if (st.draft.id) payload.id = st.draft.id;
-    else payload.place = { mode: st.draft.mode, ref: ($("#mz-ref") || {}).value || "" };
+    else { const ref = ($("#mz-ref") || {}).value || ""; payload.place = ref ? { mode: st.draft.mode, ref } : { mode: "root", ref: "" }; }
     if (st.draft.answers) payload.answers = st.draft.answers;
     btn.disabled = true; msg.className = "lt-form-msg"; msg.textContent = "상자에 꽂는 중…";
     const r = await send(payload);
     btn.disabled = false;
     if (!r.ok) { msg.className = "lt-form-msg err"; msg.textContent = r.msg; return; }
     applySaved(r.data, payload);
-    st.flash = (r.data.created ? `${r.data.id}번으로 꽂았어요.` : "고친 내용을 저장했어요.") + (r.data.dropped && r.data.dropped.length ? ` 상자에 없는 번호(${r.data.dropped.join(", ")})는 잇지 않았어요.` : "");
+    st.flash = (r.data.created ? `${r.data.id}번으로 꽂았어요. 내일 아침 체텔이 이어질 곳을 옆에 달아 둬요.` : "고친 내용을 저장했어요.") + (r.data.dropped && r.data.dropped.length ? ` 상자에 없는 번호(${r.data.dropped.join(", ")})는 잇지 않았어요.` : "");
     openMemo(r.data.id);
   }
   function applySaved(data, payload) {
@@ -539,12 +571,13 @@
     const op = t.closest("[data-open]");
     if (op) { e.preventDefault(); const p = SB.state.papers.find(x => x._i === +op.dataset.open); if (p) SB.openDetail(p); return; }
     if (t.closest("#mz-home")) { renderHome(); return; }
-    if (t.closest("#mz-new")) { openCompose({ mode: "branch", ref: st.sel || "" }); return; }
+    if (t.closest("#mz-new") || t.closest("#mz-first-write")) { openCompose({ mode: "branch", ref: st.mode === "memo" ? st.sel : "" }); return; }
+    if (t.closest("#mz-addsrc")) { $("#mz-lit").hidden = false; t.closest("#mz-addsrc").hidden = true; $("#mz-sources").focus(); return; }
     if (t.closest("#mz-shuffle")) { shuffle(); return; }
     if (t.closest("#mz-index-btn")) { openIndex(); return; }
     if (t.closest("#mz-inbox")) { openInbox(); return; }
     const ol = t.closest("[data-outline]"); if (ol) { e.preventDefault(); openOutline(ol.dataset.outline); return; }
-    const cp = t.closest("[data-compose]"); if (cp) { openCompose({ mode: cp.dataset.compose, ref: cp.dataset.ref, answers: cp.dataset.answers || "" }); return; }
+    const cp = t.closest("[data-compose]"); if (cp) { e.preventDefault(); openCompose({ mode: cp.dataset.compose, ref: cp.dataset.ref, answers: cp.dataset.answers || "" }); return; }
     const ed = t.closest("[data-edit]"); if (ed) { openCompose({ id: ed.dataset.edit }); return; }
     if (t.closest("[data-cancel]")) { st.draft && st.draft.id ? openMemo(st.draft.id) : st.sel ? openMemo(st.sel) : renderHome(); return; }
     const pm = t.closest("[data-pmode]"); if (pm) { st.draft.mode = pm.dataset.pmode; refreshForm(); return; }
@@ -565,8 +598,11 @@
       ao.disabled = true;
       const p = payloadOf(h); p.outline = (String(h.outline || "").trim() + "\n" + ao.dataset.addOutline).trim();
       const r = await send(p);
-      if (!r.ok) { ao.disabled = false; const msg = $("#mz-omsg"); msg.className = "lt-form-msg err"; msg.textContent = r.msg; return; }
-      applySaved(r.data, p); openOutline(h.id); return;
+      if (!r.ok) { ao.disabled = false; const msg = $("#mz-omsg"); if (msg) { msg.className = "lt-form-msg err"; msg.textContent = r.msg; } else { ao.textContent = r.msg; } return; }
+      applySaved(r.data, p);
+      if (ao.dataset.back === "memo") { st.flash = `허브 ${h.id} 개요 끝에 넣었어요. 「개요 펼치기」에서 자리를 옮길 수 있어요.`; openMemo(ao.dataset.addOutline, { keepScroll: true }); }
+      else openOutline(h.id);
+      return;
     }
     const dc = t.closest("[data-decide]");
     if (dc) {
@@ -586,8 +622,22 @@
     if (e.target.id === "mz-q") { st.q = e.target.value; renderSide(); return; }
     if (e.target.closest("#mz-form")) refreshForm();
   });
-  view.addEventListener("change", (e) => { if (e.target.closest("#mz-form")) refreshForm(); });
-  view.addEventListener("submit", (e) => { if (e.target.id === "mz-form") { e.preventDefault(); submitForm(); } });
+  view.addEventListener("change", (e) => {
+    if (e.target.name === "mz-kind") { st.draft.kind = e.target.value; st.draft.kindTouched = true; }
+    if (e.target.closest("#mz-form")) refreshForm();
+  });
+  view.addEventListener("submit", async (e) => {
+    if (e.target.id === "mz-form") { e.preventDefault(); submitForm(); return; }
+    if (e.target.id === "mz-unlock") {
+      e.preventDefault();
+      const i = $("#mz-secret"), msg = $("#mz-umsg"), secret = i.value.trim();
+      if (!secret) { i.focus(); return; }
+      msg.className = "lt-form-msg"; msg.textContent = "확인하는 중…";
+      const r = await SB.unlock(secret);
+      if (r.ok) { history.replaceState(null, "", location.pathname + location.search + "#mn"); location.reload(); return; }
+      msg.className = "lt-form-msg err"; msg.textContent = r.msg;
+    }
+  });
 
   function applyHash() {
     const h = location.hash;
@@ -595,10 +645,12 @@
     if ((m = h.match(/^#m-(.+)$/))) openMemo(decodeURIComponent(m[1]));
     else if ((m = h.match(/^#mo-(.+)$/))) openOutline(decodeURIComponent(m[1]));
     else if (h === "#mi") openIndex();
+    else if (h === "#mn") openCompose({});
     else if (st.mode === "home" || !st.sel) renderHome();
   }
+  SB.memosHome = () => { if (st.loaded && st.mode !== "home") renderHome(); };
   SB.onMemosShow = () => { if (st.loaded) applyHash(); };
-  window.addEventListener("hashchange", () => { if (/^#(memos|m-.+|mo-.+|mi)$/.test(location.hash)) { goMemos(); applyHash(); } });
+  window.addEventListener("hashchange", () => { if (/^#(memos|m-.+|mo-.+|mi|mn)$/.test(location.hash)) { goMemos(); applyHash(); } });
 
   function start() {
     load().then(() => {

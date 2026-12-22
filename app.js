@@ -412,6 +412,12 @@
   SB.post = post;
   SB.secret = () => ls.get(SECRET_KEY);
   // 비밀 문구가 틀렸거나 잠겼다는 답을 받으면 이 기기의 문구를 지우고 잠금 칸을 다시 그려요.
+  // 메모상자처럼 화면 안에서 잠금을 풀 때 써요. 맞으면 이 기기에 문구를 저장해요.
+  SB.unlock = async (secret) => {
+    const r = await post({ secret, action: "check" });
+    if (r && r.ok) { ls.set(SECRET_KEY, secret); return { ok: true }; }
+    return { ok: false, msg: DEL_ERR[(r && r.error) || "server"] || DEL_ERR.server };
+  };
   SB.adminReset = () => { ls.set(SECRET_KEY, ""); renderAdmin(); };
   SB.reloadClean = () => { history.replaceState(null, "", location.pathname + location.search); location.reload(); };
   function renderAdmin(msg, cls) {
@@ -724,7 +730,7 @@
   if (/^#(letters|mind|l\d+)$/.test(location.hash)) initial = "letters";
   if (/^#(notes|n-.+)$/.test(location.hash)) initial = "notes";
   if (/^#(scholars|s-.+)$/.test(location.hash)) initial = "scholars";
-  if (/^#(memos|m-.+|mi-.+|mo-.+)$/.test(location.hash)) initial = "memos";
+  if (/^#(memos|mn|mi|m-.+|mo-.+)$/.test(location.hash)) initial = "memos";
   setView(VIEWS.includes(initial) ? initial : "graph");
   renderAdmin();
 
